@@ -43,6 +43,46 @@
     </div>
   </div>
 
+  <!-- Payment Report Modal -->
+  <div id="payModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div id="payModalCard" class="w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold">💳 通知教練已付款</h3>
+        <button id="closePayModal" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-sm opacity-70 hover:opacity-100">✕</button>
+      </div>
+      <div id="payModalTarget" class="text-xs font-bold"></div>
+      <div id="payInfoBox" class="p-3 rounded-xl text-xs whitespace-pre-line leading-relaxed"></div>
+      <div id="payErrorBox" class="hidden p-2.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30"></div>
+      <form id="payForm" class="space-y-2.5">
+        <div>
+          <label class="block text-xs font-bold mb-1">付款方式 *</label>
+          <select id="payMethod" class="w-full px-3 py-2 text-xs rounded-xl">
+            <option value="銀行轉帳">銀行轉帳 / ATM / 網銀</option>
+            <option value="LINE Pay">LINE Pay</option>
+            <option value="街口支付">街口支付</option>
+            <option value="現金已付">現場現金已付</option>
+            <option value="其他">其他方式</option>
+          </select>
+        </div>
+        <div id="lastFiveGroup">
+          <label class="block text-xs font-bold mb-1">匯款帳號後五碼 <span id="lastFiveReqMark">*</span></label>
+          <input id="payLastFive" type="text" maxlength="20" placeholder="例：12345" class="w-full px-3 py-2 text-xs rounded-xl" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold mb-1">付款金額 (選填)</label>
+            <input id="payAmount" type="text" maxlength="20" placeholder="例：500" class="w-full px-3 py-2 text-xs rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1">備註 (選填)</label>
+            <input id="payNote" type="text" maxlength="100" placeholder="例：已轉帳" class="w-full px-3 py-2 text-xs rounded-xl" />
+          </div>
+        </div>
+        <button id="submitPayBtn" type="submit" class="w-full py-3 rounded-xl text-xs font-extrabold shadow-md transition">送出已付款通知</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-bold shadow-xl transition-all duration-300 opacity-0 pointer-events-none"></div>
 
@@ -129,6 +169,9 @@
       activeTab: 'schedule',
       selectedDate: '',
       selectedClassId: '',
+      activePayBooking: null,
+      paySubmitting: false,
+      adminSendPushOnConfirm: false,
       user: {
         displayName: IS_DEMO ? '試玩學員' : 'LINE 學員',
         idToken: ''
@@ -137,14 +180,17 @@
         gymName: 'IRON FIST 拳擊館',
         gymSubtitle: 'LINE 課程線上預約',
         theme: 'dark',
-        cancelCutoffHours: 2,
+        allowCancel: false,
+        cancelCutoffHours: 0,
         allowWaitlist: true,
+        paymentInfo: '🏦 匯款銀行：(822) 中國信託\n💳 匯款帳號：請於管理頁填入您的收款帳號\n💰 付款後請填寫後五碼通知教練',
         gymInfo: '📍 台北市範例路 100 號 2F\n⏰ 營業時間：週一至週日 10:00-22:00\n🧤 現場免費提供拳擊手套借用'
       },
       member: null,
       classes: [],
       fields: [],
       myBookings: [],
+      pendingPayments: [],
       formValues: {},
       formError: '',
       lastBooking: null,
@@ -154,7 +200,7 @@
     };
 
     // =========================================================================
-    // 3. 安全初始化（強制透過 POST 傳遞 LINE ID Token，絕不放入網址列）
+    // 3. 安全初始化
     // =========================================================================
     async function bootstrap() {
       applyThemeColors();
@@ -195,7 +241,6 @@
     }
 
     async function postToGas(payload) {
-      // 全程使用 POST + text/plain，避免 CORS preflight 且絕不將 idToken 暴露於 URL
       const res = await fetch(CONFIG.GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -218,6 +263,7 @@
       state.classes = Array.isArray(d.classes) ? d.classes : [];
       state.fields = Array.isArray(d.fields) ? d.fields : [];
       state.myBookings = Array.isArray(d.myBookings) ? d.myBookings : [];
+      state.pendingPayments = Array.isArray(d.pendingPayments) ? d.pendingPayments : [];
 
       if (state.member && state.member.lastAnswers) {
         state.formValues = Object.assign({}, state.member.lastAnswers);
@@ -252,7 +298,10 @@
       state.member = { name: '王小明', phone: '0912-345-678', remainingCredits: 8 };
       state.formValues = { name: '王小明', phone: '0912-345-678', level: '完全新手', gear: ['拳擊手套'] };
       state.myBookings = [
-        { bookingId: 'BK-DEMO-101', classId: 'C003', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, status: '已報名', summary: '真實姓名：王小明 | 聯絡手機：0912-345-678' }
+        { bookingId: 'BK-DEMO-101', classId: 'C003', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, status: '已報名', paymentStatus: '未付款', paymentInfo: '', summary: '真實姓名：王小明 | 聯絡手機：0912-345-678' }
+      ];
+      state.pendingPayments = [
+        { bookingId: 'BK-DEMO-101', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, studentName: '王小明', phone: '0912-345-678', paymentStatus: '未付款', paymentInfo: '' }
       ];
       syncSelectedDateAndAdminDrafts();
     }
@@ -288,6 +337,7 @@
       const t = getTheme();
       const app = document.getElementById('app');
       const tabCols = state.isAdmin ? 'grid-cols-4' : 'grid-cols-3';
+      const pendingReviewCount = state.pendingPayments.filter(p => p.paymentStatus === '待核對').length;
 
       app.innerHTML = `
         ${state.isDemo ? `
@@ -323,7 +373,7 @@
             ${renderTabBtn('schedule', '課表選課', t)}
             ${renderTabBtn('form', '報名表單', t)}
             ${renderTabBtn('bookings', `我的預約 (${state.myBookings.length})`, t)}
-            ${state.isAdmin ? renderTabBtn('admin', '⚙️ 管理', t) : ''}
+            ${state.isAdmin ? renderTabBtn('admin', pendingReviewCount > 0 ? `⚙️ 管理 (${pendingReviewCount})` : '⚙️ 管理', t) : ''}
           </nav>
         </header>
 
@@ -462,7 +512,7 @@
     }
 
     // =========================================================================
-    // 6. Tab 2: 動態自訂表單與預約成功票卡
+    // 6. Tab 2: 動態自訂表單與預約成功票卡（含「立即通知已付款」）
     // =========================================================================
     function renderFormView(t) {
       if (state.lastBooking) {
@@ -473,7 +523,7 @@
             <div class="p-5 text-center space-y-1" style="background:${t.primary}; color:${t.primaryText}">
               <div class="text-xs font-extrabold uppercase tracking-widest opacity-85">${isWaitlist ? 'WAITLIST REGISTERED' : 'BOOKING CONFIRMED'}</div>
               <div class="text-xl font-black">${isWaitlist ? '⏳ 候補登記成功' : '🥊 課程報名成功！'}</div>
-              <div class="text-xs opacity-90">${isWaitlist ? '若有人取消將依序自動遞補' : '期待在拳擊場上見到你'}</div>
+              <div class="text-xs opacity-90">${isWaitlist ? '若有名額釋出將依序遞補' : '付款完成後別忘了點擊下方「通知已付款」'}</div>
             </div>
             <div class="p-5 space-y-4">
               <div class="flex items-center justify-between pb-3 border-b border-dashed" style="border-color:${t.border}">
@@ -499,8 +549,9 @@
                   <div>${escapeHtml(bk.summary)}</div>
                 </div>
               ` : ''}
-              <div class="grid grid-cols-2 gap-2.5 pt-1">
-                <button type="button" id="goMyBookingsBtn" class="py-2.5 rounded-xl text-xs font-extrabold" style="background:${t.primary}; color:${t.primaryText}">查看我的預約</button>
+              <button type="button" id="ticketPayBtn" class="w-full py-3 rounded-xl text-xs font-black shadow-md" style="background:${t.primary}; color:${t.primaryText}">💳 立即查看匯款資訊並通知已付款</button>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" id="goMyBookingsBtn" class="py-2.5 rounded-xl text-xs font-bold" style="background:${t.surfaceAlt}; color:${t.text}">查看我的預約</button>
                 <button type="button" id="goScheduleBtn" class="py-2.5 rounded-xl text-xs font-bold" style="background:${t.surfaceAlt}; color:${t.text}">回課表頁</button>
               </div>
             </div>
@@ -526,6 +577,13 @@
           <button type="button" id="switchClassBtn" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold" style="background:${t.surfaceAlt}; color:${t.muted}">更換</button>
         </div>
 
+        ${!state.settings.allowCancel ? `
+          <div class="p-3 rounded-xl text-xs font-semibold flex items-start gap-2" style="background:${t.accentSoft}; color:${t.accent}">
+            <span>⚠️</span>
+            <span>提醒：本課程<strong>報名完成後恕無法線上取消</strong>，請確認上課時間無誤後再送出報名。</span>
+          </div>
+        ` : ''}
+
         ${state.formError ? `
           <div class="p-3 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">${escapeHtml(state.formError)}</div>
         ` : ''}
@@ -536,7 +594,7 @@
           ` : enabledFields.map(f => renderFieldCard(f, t)).join('')}
 
           <button type="submit" ${state.submitting ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl text-sm font-black tracking-wide shadow-lg transition disabled:opacity-60" style="background:${t.primary}; color:${t.primaryText}">
-            ${state.submitting ? '正在安全驗證並送出...' : (isFull ? '送出候補登記' : '確認送出課程報名')}
+            ${state.submitting ? '正在安全驗證並送出...' : (isFull ? '確認送出候補登記' : '確認報名（送出後無法取消）')}
           </button>
         </form>
       `;
@@ -600,8 +658,18 @@
     }
 
     // =========================================================================
-    // 7. Tab 3: 我的預約紀錄
+    // 7. Tab 3: 我的預約紀錄（含付款狀態與通知已付款；禁止取消）
     // =========================================================================
+    function renderPaymentBadge(payStatus, t) {
+      if (payStatus === '已確認付款') {
+        return `<span class="text-xs px-2.5 py-1 rounded-full font-bold bg-emerald-500/15 text-emerald-400">✅ 已確認付款</span>`;
+      }
+      if (payStatus === '待核對') {
+        return `<span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">🟡 待教練核對</span>`;
+      }
+      return `<span class="text-xs px-2.5 py-1 rounded-full font-bold bg-rose-500/15 text-rose-400">🔴 尚未付款</span>`;
+    }
+
     function renderBookingsView(t) {
       if (state.myBookings.length === 0) {
         return `
@@ -617,44 +685,101 @@
       return `
         <div class="text-xs font-semibold flex items-center justify-between" style="color:${t.muted}">
           <span>共 ${state.myBookings.length} 筆預約紀錄</span>
-          ${state.settings.cancelCutoffHours > 0 ? `<span>開課前 ${Number(state.settings.cancelCutoffHours)} 小時內不可取消</span>` : ''}
+          <span>⚠️ 報名後恕不提供線上取消</span>
         </div>
         <div class="space-y-3">
           ${state.myBookings.map(bk => {
-            const isWait = bk.status === '候補';
+            const payStatus = bk.paymentStatus || '未付款';
+            const canReport = payStatus !== '已確認付款';
             return `
               <div class="rounded-2xl p-4 space-y-2.5" style="background:${t.surface}; border:1px solid ${t.border}">
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="text-xs font-mono font-extrabold" style="color:${t.primary}">${escapeHtml(bk.dateTime)}</div>
                     <div class="text-base font-extrabold mt-0.5">${escapeHtml(bk.title)}</div>
-                    <div class="text-xs mt-0.5" style="color:${t.muted}">單號：${escapeHtml(bk.bookingId)}</div>
+                    <div class="text-xs mt-0.5" style="color:${t.muted}">單號：${escapeHtml(bk.bookingId)} ・ ${escapeHtml(bk.status)}</div>
                   </div>
-                  <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-bold" style="background:${isWait ? t.accentSoft : t.primarySoft}; color:${isWait ? t.accent : t.primary}">${escapeHtml(bk.status)}</span>
+                  ${renderPaymentBadge(payStatus, t)}
                 </div>
-                ${bk.summary ? `<div class="text-xs p-2.5 rounded-xl leading-relaxed" style="background:${t.surfaceAlt}; color:${t.muted}">${escapeHtml(bk.summary)}</div>` : ''}
-                <div class="pt-2 border-t flex justify-end" style="border-color:${t.border}">
-                  <button type="button" data-cancel-id="${escapeHtml(bk.bookingId)}" class="cancel-btn text-xs px-3.5 py-1.5 rounded-xl font-bold transition" style="background:${t.surfaceAlt}; color:${t.text}">取消此預約</button>
+
+                ${bk.paymentInfo ? `
+                  <div class="text-xs p-2.5 rounded-xl font-medium" style="background:${t.surfaceAlt}; color:${t.text}">
+                    💳 付款回報：${escapeHtml(bk.paymentInfo)}
+                  </div>
+                ` : ''}
+
+                ${bk.summary ? `
+                  <div class="text-xs p-2.5 rounded-xl leading-relaxed" style="background:${t.surfaceAlt}; color:${t.muted}">${escapeHtml(bk.summary)}</div>
+                ` : ''}
+
+                <div class="pt-2 border-t flex items-center justify-between gap-2" style="border-color:${t.border}">
+                  <span class="text-xs" style="color:${t.muted}">
+                    ${payStatus === '已確認付款' ? '教練已完成收款確認' : '完成匯款或付款後請回報'}
+                  </span>
+                  ${canReport ? `
+                    <button type="button" data-pay-id="${escapeHtml(bk.bookingId)}" class="report-pay-btn text-xs px-3.5 py-2 rounded-xl font-extrabold shadow-sm transition" style="background:${t.primary}; color:${t.primaryText}">
+                      ${payStatus === '待核對' ? '✏️ 更新付款回報' : '💳 通知已付款'}
+                    </button>
+                  ` : ''}
                 </div>
               </div>
             `;
           }).join('')}
         </div>
+        <div class="text-center text-xs pt-2" style="color:${t.muted}">
+          如遇突發狀況需協助，請直接於 LINE 官方帳號聊天室私訊教練。
+        </div>
       `;
     }
 
     // =========================================================================
-    // 8. Tab 4: 教練 / 管理員專屬介面（自訂表單設計器 + 主題切換）
+    // 8. Tab 4: 教練 / 管理員專屬介面（核對付款 + 匯款資訊 + 主題 + 自訂表單）
     // =========================================================================
     function renderAdminView(t) {
       const ds = state.adminDraftSettings || state.settings;
       return `
         <div class="p-3.5 rounded-2xl text-xs" style="background:${t.accentSoft}; color:${t.accent}">
-          🔒 <strong>已驗證教練管理模式</strong>：在這裡修改主題與自訂表單欄位並儲存，會直接同步寫入 Google 試算表，所有學員立刻生效！
+          🔒 <strong>已驗證教練管理模式</strong>：可核對學員付款、設定匯款帳號、切換風格與自訂表單！
         </div>
 
+        <!-- 0. Pending Payments Review -->
         <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
-          <h3 class="text-sm font-extrabold">1. 拳館外觀與主題風格</h3>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold">💰 學員付款核帳（待核對 / 未付款）</h3>
+            <span class="text-xs font-bold" style="color:${t.accent}">${state.pendingPayments.length} 筆</span>
+          </div>
+
+          <label class="flex items-center gap-2 text-xs p-2.5 rounded-xl cursor-pointer" style="background:${t.inputBg}; border:1px solid ${t.border}">
+            <input id="adminPushToggle" type="checkbox" ${state.adminSendPushOnConfirm ? 'checked' : ''} class="w-4 h-4 shrink-0" />
+            <span>按「確認已收款」時順便推播 LINE 通知給學員（不勾＝完全 \$0 不扣月額度；勾選每則扣 1/200 免費額度）</span>
+          </label>
+
+          ${state.pendingPayments.length === 0 ? `
+            <div class="p-4 rounded-xl text-center text-xs" style="background:${t.inputBg}; color:${t.muted}">目前所有預約都已確認付款 🎉</div>
+          ` : `
+            <div class="space-y-2">
+              ${state.pendingPayments.map(p => `
+                <div class="p-3 rounded-xl space-y-1.5" style="background:${t.inputBg}; border:1px solid ${p.paymentStatus === '待核對' ? t.accent : t.border}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs font-extrabold">${escapeHtml(p.studentName)} ${p.phone ? `<span class="font-normal opacity-70">(${escapeHtml(p.phone)})</span>` : ''}</div>
+                      <div class="text-xs opacity-75 truncate">${escapeHtml(p.dateTime)} ・ ${escapeHtml(p.title)}</div>
+                    </div>
+                    ${renderPaymentBadge(p.paymentStatus, t)}
+                  </div>
+                  ${p.paymentInfo ? `<div class="text-xs font-semibold" style="color:${t.accent}">回報：${escapeHtml(p.paymentInfo)}</div>` : ''}
+                  <div class="flex justify-end pt-1">
+                    <button type="button" data-confirm-pay="${escapeHtml(p.bookingId)}" class="confirm-pay-btn text-xs px-3 py-1.5 rounded-lg font-extrabold" style="background:${t.primary}; color:${t.primaryText}">✅ 確認已收款</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- 1. Gym Appearance & Payment Info -->
+        <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
+          <h3 class="text-sm font-extrabold">1. 拳館外觀、收款資訊與規則</h3>
 
           <div class="grid grid-cols-3 gap-2">
             ${Object.values(THEMES).map(th => {
@@ -670,30 +795,27 @@
             }).join('')}
           </div>
 
-          <div class="space-y-2">
+          <div class="space-y-2.5">
             <div>
               <label class="block text-xs mb-1" style="color:${t.muted}">拳館名稱</label>
               <input id="adminGymName" type="text" maxlength="60" value="${escapeHtml(ds.gymName)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-xs mb-1" style="color:${t.muted}">取消截止(開課前幾小時)</label>
-                <input id="adminCutoff" type="number" min="0" max="168" value="${Number(ds.cancelCutoffHours || 0)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
-              </div>
-              <div class="flex items-end">
-                <label class="flex items-center gap-2 text-xs py-2 cursor-pointer">
-                  <input id="adminWaitlist" type="checkbox" ${ds.allowWaitlist ? 'checked' : ''} class="w-4 h-4" />
-                  額滿開放候補
-                </label>
-              </div>
+            <div>
+              <label class="block text-xs mb-1" style="color:${t.muted}">收款／匯款說明（顯示在學員「通知已付款」視窗）</label>
+              <textarea id="adminPayInfo" rows="3" maxlength="500" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">${escapeHtml(ds.paymentInfo || '')}</textarea>
             </div>
+            <label class="flex items-center gap-2 text-xs cursor-pointer">
+              <input id="adminWaitlist" type="checkbox" ${ds.allowWaitlist ? 'checked' : ''} class="w-4 h-4" />
+              名額已滿時開放候補排隊
+            </label>
           </div>
 
           <button id="saveSettingsBtn" type="button" ${state.adminSaving ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition" style="background:${t.primary}; color:${t.primaryText}">
-            ${state.adminSaving ? '儲存中...' : '儲存外觀與規則設定'}
+            ${state.adminSaving ? '儲存中...' : '儲存外觀與收款設定'}
           </button>
         </section>
 
+        <!-- 2. Custom Form Field Editor -->
         <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-extrabold">2. 自訂報名表單欄位</h3>
@@ -750,7 +872,153 @@
     }
 
     // =========================================================================
-    // 9. 事件綁定
+    // 9. 付款彈窗控制
+    // =========================================================================
+    function openPayModal(booking) {
+      const t = getTheme();
+      state.activePayBooking = booking;
+      const modal = document.getElementById('payModal');
+      const card = document.getElementById('payModalCard');
+      const infoBox = document.getElementById('payInfoBox');
+      const errBox = document.getElementById('payErrorBox');
+      const submitBtn = document.getElementById('submitPayBtn');
+
+      card.style.backgroundColor = t.surface;
+      card.style.color = t.text;
+      card.style.border = `1px solid ${t.border}`;
+      infoBox.style.backgroundColor = t.surfaceAlt;
+      infoBox.style.color = t.text;
+      infoBox.textContent = state.settings.paymentInfo || '付款完成後請填寫以下資訊通知教練。';
+      submitBtn.style.backgroundColor = t.primary;
+      submitBtn.style.color = t.primaryText;
+
+      ['payMethod', 'payLastFive', 'payAmount', 'payNote'].forEach(id => {
+        const el = document.getElementById(id);
+        el.style.backgroundColor = t.inputBg;
+        el.style.border = `1px solid ${t.border}`;
+        el.style.color = t.text;
+      });
+
+      document.getElementById('payModalTarget').textContent = `單號 ${booking.bookingId} ・ ${booking.title} (${booking.dateTime})`;
+      document.getElementById('payLastFive').value = '';
+      document.getElementById('payAmount').value = '';
+      document.getElementById('payNote').value = '';
+      errBox.classList.add('hidden');
+      updatePayMethodUI();
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePayModal() {
+      const modal = document.getElementById('payModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.activePayBooking = null;
+    }
+
+    function updatePayMethodUI() {
+      const method = document.getElementById('payMethod').value;
+      const mark = document.getElementById('lastFiveReqMark');
+      mark.textContent = method === '銀行轉帳' ? '* (必填)' : '(選填)';
+    }
+
+    document.getElementById('closePayModal').addEventListener('click', closePayModal);
+    document.getElementById('payMethod').addEventListener('change', updatePayMethodUI);
+
+    document.getElementById('payForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.paySubmitting || !state.activePayBooking) return;
+
+      const method = document.getElementById('payMethod').value;
+      const lastFive = document.getElementById('payLastFive').value.trim();
+      const amount = document.getElementById('payAmount').value.trim();
+      const note = document.getElementById('payNote').value.trim();
+      const errBox = document.getElementById('payErrorBox');
+      const submitBtn = document.getElementById('submitPayBtn');
+
+      if (method === '銀行轉帳' && !lastFive) {
+        errBox.textContent = '選擇銀行轉帳時，請填寫匯款帳號後五碼！';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      state.paySubmitting = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = '正在送出已付款通知...';
+
+      const bk = state.activePayBooking;
+
+      if (state.isDemo) {
+        setTimeout(() => {
+          const detail = [method, lastFive ? '後五碼:' + lastFive : '', amount ? '金額:' + amount : '', note ? '備註:' + note : ''].filter(Boolean).join('｜');
+          const target = state.myBookings.find(x => x.bookingId === bk.bookingId);
+          if (target) {
+            target.paymentStatus = '待核對';
+            target.paymentInfo = detail;
+          }
+          const pItem = state.pendingPayments.find(x => x.bookingId === bk.bookingId);
+          if (pItem) {
+            pItem.paymentStatus = '待核對';
+            pItem.paymentInfo = detail;
+          }
+          state.paySubmitting = false;
+          submitBtn.disabled = false;
+          submitBtn.textContent = '送出已付款通知';
+          closePayModal();
+          state.lastBooking = null;
+          state.activeTab = 'bookings';
+          render();
+          showToast('💰 已通知教練核對款項！（試玩模式）');
+        }, 350);
+        return;
+      }
+
+      try {
+        const res = await postToGas({
+          action: 'reportPayment',
+          bookingId: bk.bookingId,
+          method,
+          lastFive,
+          amount,
+          note
+        });
+        if (!res.ok) {
+          errBox.textContent = res.error || '回報失敗，請再試一次。';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        // 透過免費 liff.sendMessages 直接在 LINE 官方帳號聊天室發送付款通知給教練（0 推播額度）
+        try {
+          if (typeof liff !== 'undefined' && liff.isInClient()) {
+            const p = res.payment;
+            await liff.sendMessages([{
+              type: 'text',
+              text: `💰【已付款通知】\n學員：${p.studentName}\n課程：${p.title}\n時間：${p.dateTime}\n單號：${p.bookingId}\n付款明細：${p.paymentInfo}`
+            }]);
+          }
+        } catch (msgErr) {}
+
+        await fetchInitialData();
+        closePayModal();
+        state.lastBooking = null;
+        state.activeTab = 'bookings';
+        render();
+        showToast('✅ 已送出已付款通知給教練！');
+      } catch (err) {
+        errBox.textContent = '網路異常：' + err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        state.paySubmitting = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = '送出已付款通知';
+      }
+    });
+
+    // =========================================================================
+    // 10. 事件綁定
     // =========================================================================
     function bindGlobalEvents() {
       document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -827,6 +1095,10 @@
     }
 
     function bindFormEvents() {
+      const ticketPayBtn = document.getElementById('ticketPayBtn');
+      if (ticketPayBtn && state.lastBooking) {
+        ticketPayBtn.addEventListener('click', () => openPayModal(state.lastBooking));
+      }
       const goMyBookingsBtn = document.getElementById('goMyBookingsBtn');
       if (goMyBookingsBtn) {
         goMyBookingsBtn.addEventListener('click', () => {
@@ -869,9 +1141,7 @@
           }
         });
         if (ftype === 'text' || ftype === 'tel' || ftype === 'textarea') {
-          el.addEventListener('input', () => {
-            state.formValues[fid] = el.value;
-          });
+          el.addEventListener('input', () => { state.formValues[fid] = el.value; });
         }
       });
 
@@ -889,6 +1159,10 @@
             render();
             return;
           }
+        }
+
+        if (!state.settings.allowCancel) {
+          if (!confirm('提醒：本課程報名送出後無法線上取消，確定要報名嗎？')) return;
         }
 
         state.formError = '';
@@ -914,9 +1188,20 @@
               coach: cls.coach,
               dateTime: `${cls.date} ${cls.time}`,
               status: isFull ? '候補' : '已報名',
+              paymentStatus: '未付款',
+              paymentInfo: '',
               summary: summaryLines.join('\n')
             };
             state.myBookings.unshift(bk);
+            state.pendingPayments.unshift({
+              bookingId: bk.bookingId,
+              title: bk.title,
+              dateTime: bk.dateTime,
+              studentName: state.formValues.name || state.user.displayName,
+              phone: state.formValues.phone || '',
+              paymentStatus: '未付款',
+              paymentInfo: ''
+            });
             state.lastBooking = bk;
             state.submitting = false;
             render();
@@ -956,7 +1241,7 @@
         if (typeof liff !== 'undefined' && liff.isInClient()) {
           await liff.sendMessages([{
             type: 'text',
-            text: `🥊【${state.settings.gymName} 預約通知】\n狀態：${bk.status}\n課程：${bk.title}\n時間：${bk.dateTime}\n單號：${bk.bookingId}`
+            text: `🥊【${state.settings.gymName} 報名完成】\n狀態：${bk.status}\n課程：${bk.title}\n時間：${bk.dateTime}\n單號：${bk.bookingId}\n付款狀態：尚未付款（付款後請至「我的預約」點選通知已付款）`
           }]);
         }
       } catch (e) {}
@@ -971,41 +1256,54 @@
         });
       }
 
-      document.querySelectorAll('.cancel-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const bookingId = btn.dataset.cancelId;
-          if (!confirm('確定要取消這堂課程的預約嗎？')) return;
-
-          if (state.isDemo) {
-            const bk = state.myBookings.find(b => b.bookingId === bookingId);
-            if (bk) {
-              const cls = state.classes.find(c => c.id === bk.classId);
-              if (cls && cls.booked > 0 && bk.status === '已報名') cls.booked -= 1;
-              state.myBookings = state.myBookings.filter(b => b.bookingId !== bookingId);
-              render();
-              showToast('已取消預約並釋出名額');
-            }
-            return;
-          }
-
-          showToast('正在安全取消預約...');
-          try {
-            const res = await postToGas({ action: 'cancel', bookingId });
-            if (!res.ok) {
-              alert(res.error || '無法取消此預約');
-              return;
-            }
-            await fetchInitialData();
-            render();
-            showToast('✅ 已取消預約');
-          } catch (err) {
-            alert('取消失敗：' + err.message);
-          }
+      document.querySelectorAll('.report-pay-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.payId;
+          const bk = state.myBookings.find(b => b.bookingId === id);
+          if (bk) openPayModal(bk);
         });
       });
     }
 
     function bindAdminEvents() {
+      const pushToggle = document.getElementById('adminPushToggle');
+      if (pushToggle) {
+        pushToggle.addEventListener('change', () => {
+          state.adminSendPushOnConfirm = pushToggle.checked;
+        });
+      }
+
+      document.querySelectorAll('.confirm-pay-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const bookingId = btn.dataset.confirmPay;
+          if (!confirm(`確認已收到單號 ${bookingId} 的款項？`)) return;
+
+          if (state.isDemo) {
+            state.pendingPayments = state.pendingPayments.filter(x => x.bookingId !== bookingId);
+            const mb = state.myBookings.find(x => x.bookingId === bookingId);
+            if (mb) mb.paymentStatus = '已確認付款';
+            render();
+            showToast('✅ 已標記確認收款（試玩模式）');
+            return;
+          }
+
+          showToast('正在更新收款狀態...');
+          try {
+            const res = await postToGas({
+              action: 'confirmPayment',
+              bookingId,
+              sendPush: state.adminSendPushOnConfirm
+            });
+            if (!res.ok) throw new Error(res.error);
+            await fetchInitialData();
+            render();
+            showToast(res.pushed ? '✅ 已確認收款並推播通知學員' : '✅ 已確認收款並同步試算表');
+          } catch (err) {
+            alert('更新失敗：' + err.message);
+          }
+        });
+      });
+
       document.querySelectorAll('.admin-theme-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const chosen = btn.dataset.pickTheme;
@@ -1016,17 +1314,17 @@
       });
 
       const gymNameEl = document.getElementById('adminGymName');
-      const cutoffEl = document.getElementById('adminCutoff');
+      const payInfoEl = document.getElementById('adminPayInfo');
       const waitEl = document.getElementById('adminWaitlist');
       if (gymNameEl) gymNameEl.addEventListener('input', () => { state.adminDraftSettings.gymName = gymNameEl.value; });
-      if (cutoffEl) cutoffEl.addEventListener('input', () => { state.adminDraftSettings.cancelCutoffHours = Number(cutoffEl.value || 0); });
+      if (payInfoEl) payInfoEl.addEventListener('input', () => { state.adminDraftSettings.paymentInfo = payInfoEl.value; });
       if (waitEl) waitEl.addEventListener('change', () => { state.adminDraftSettings.allowWaitlist = waitEl.checked; });
 
       document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
         state.settings = Object.assign(state.settings, state.adminDraftSettings);
         if (state.isDemo) {
           render();
-          showToast('✅ 已套用外觀與規則設定');
+          showToast('✅ 已套用外觀與收款設定');
           return;
         }
         state.adminSaving = true;
@@ -1139,7 +1437,7 @@
     }
 
     // =========================================================================
-    // 10. 工具函式
+    // 11. 工具函式
     // =========================================================================
     let toastTimer = null;
     function showToast(msg) {
