@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>拳擊課程線上報名</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="./config.js"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 24px; height: 24px;
+      border: 3px solid rgba(148,163,184,0.25);
+      border-top-color: currentColor;
+      border-radius: 9999px;
+      animation: spin 0.7s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased transition-colors duration-300">
+  <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col">
+    <!-- Loading Screen -->
+    <div id="loadingOverlay" class="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
+      <div class="spinner"></div>
+      <div class="text-sm font-semibold opacity-80">正在載入拳擊課表與表單...</div>
+    </div>
+  </div>
+
+  <!-- Info Modal -->
+  <div id="infoModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+    <div id="infoModalCard" class="w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">📍 拳館資訊與規則</h3>
+        <button id="closeInfoModal" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-sm opacity-70 hover:opacity-100">✕</button>
+      </div>
+      <div id="infoModalBody" class="text-sm whitespace-pre-line leading-relaxed opacity-90"></div>
+      <button id="okInfoModal" type="button" class="w-full py-2.5 rounded-xl text-sm font-bold">我知道了</button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full text-xs font-bold shadow-xl transition-all duration-300 opacity-0 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 視覺主題系統（3 套拳擊館風格）
+    // =========================================================================
+    const THEMES = {
+      dark: {
+        id: 'dark',
+        name: '熱血拳館暗黑風',
+        swatches: ['#0D0E12', '#E11D48', '#F59E0B'],
+        bg: '#0D0E12',
+        surface: '#171923',
+        surfaceAlt: '#212432',
+        border: '#2B2F42',
+        text: '#F8FAFC',
+        muted: '#94A3B8',
+        primary: '#E11D48',
+        primaryText: '#FFFFFF',
+        accent: '#F59E0B',
+        accentSoft: 'rgba(245, 158, 11, 0.16)',
+        primarySoft: 'rgba(225, 29, 72, 0.18)',
+        inputBg: '#0F1118'
+      },
+      clean: {
+        id: 'clean',
+        name: '極簡現代運動風',
+        swatches: ['#F4F6F9', '#0F172A', '#F97316'],
+        bg: '#F4F6F9',
+        surface: '#FFFFFF',
+        surfaceAlt: '#F1F5F9',
+        border: '#E2E8F0',
+        text: '#0F172A',
+        muted: '#64748B',
+        primary: '#F97316',
+        primaryText: '#FFFFFF',
+        accent: '#0F172A',
+        accentSoft: 'rgba(15, 23, 42, 0.08)',
+        primarySoft: 'rgba(249, 115, 22, 0.14)',
+        inputBg: '#F8FAFC'
+      },
+      neon: {
+        id: 'neon',
+        name: '街頭霓虹拳擊風',
+        swatches: ['#0B1120', '#A3E635', '#22D3EE'],
+        bg: '#0B1120',
+        surface: '#131C31',
+        surfaceAlt: '#1C2845',
+        border: '#243456',
+        text: '#F1F5F9',
+        muted: '#94A3B8',
+        primary: '#A3E635',
+        primaryText: '#0B1120',
+        accent: '#22D3EE',
+        accentSoft: 'rgba(34, 211, 238, 0.16)',
+        primarySoft: 'rgba(163, 230, 53, 0.16)',
+        inputBg: '#0D1528'
+      }
+    };
+
+    const TYPE_LABELS = {
+      text: '單行文字',
+      tel: '電話',
+      radio: '單選',
+      checkbox: '多選',
+      select: '下拉選單',
+      textarea: '長文字'
+    };
+
+    const WEEKDAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+
+    // =========================================================================
+    // 2. 應用程式狀態
+    // =========================================================================
+    const CONFIG = window.APP_CONFIG || { GAS_API_URL: '', LIFF_ID: '' };
+    const IS_DEMO = !CONFIG.GAS_API_URL || !CONFIG.GAS_API_URL.trim();
+
+    const state = {
+      isDemo: IS_DEMO,
+      isAdmin: IS_DEMO, // Demo 模式預設開啟管理員分頁方便測試
+      submitting: false,
+      activeTab: 'schedule',
+      selectedDate: '',
+      selectedClassId: '',
+      user: {
+        userId: IS_DEMO ? 'U_DEMO_USER' : '',
+        displayName: IS_DEMO ? '試玩學員' : 'LINE 學員',
+        idToken: ''
+      },
+      settings: {
+        gymName: 'IRON FIST 拳擊館',
+        gymSubtitle: 'LINE 課程線上預約',
+        theme: 'dark',
+        cancelCutoffHours: 2,
+        allowWaitlist: true,
+        gymInfo: '📍 台北市範例路 100 號 2F\n⏰ 營業時間：週一至週日 10:00-22:00\n🧤 現場免費提供拳擊手套借用\n⚠️ 開課前 2 小時內如需請假請私訊教練'
+      },
+      member: null,
+      classes: [],
+      fields: [],
+      myBookings: [],
+      formValues: {},
+      formError: '',
+      lastBooking: null,
+      // Admin editor temp state
+      adminDraftFields: [],
+      adminDraftSettings: null,
+      adminSaving: false
+    };
+
+    // =========================================================================
+    // 3. 初始化（LINE LIFF + GAS API 或 Demo 模式）
+    // =========================================================================
+    async function bootstrap() {
+      applyThemeColors();
+
+      if (state.isDemo) {
+        loadDemoData();
+        render();
+        return;
+      }
+
+      try {
+        if (CONFIG.LIFF_ID && typeof liff !== 'undefined') {
+          await liff.init({ liffId: CONFIG.LIFF_ID });
+          if (!liff.isLoggedIn()) {
+            liff.login();
+            return;
+          }
+          const profile = await liff.getProfile();
+          state.user.userId = profile.userId || '';
+          state.user.displayName = profile.displayName || 'LINE 學員';
+          state.user.idToken = liff.getIDToken() || '';
+        }
+
+        await fetchInitialData();
+        render();
+      } catch (err) {
+        document.getElementById('app').innerHTML = `
+          <div class="p-6 text-center space-y-3 mt-12">
+            <div class="text-3xl">⚠️</div>
+            <div class="text-base font-bold">系統載入失敗</div>
+            <div class="text-xs opacity-75 break-all">${escapeHtml(err.message || String(err))}</div>
+            <button onclick="location.reload()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">重新整理</button>
+          </div>
+        `;
+      }
+    }
+
+    async function fetchInitialData() {
+      const qs = new URLSearchParams({
+        action: 'init',
+        idToken: state.user.idToken,
+        userId: state.user.userId
+      });
+      const res = await fetch(`${CONFIG.GAS_API_URL}?${qs.toString()}`);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || '無法讀取後端資料');
+
+      const d = json.data;
+      state.settings = Object.assign(state.settings, d.settings || {});
+      state.isAdmin = !!d.isAdmin;
+      state.member = d.member || null;
+      state.classes = Array.isArray(d.classes) ? d.classes : [];
+      state.fields = Array.isArray(d.fields) ? d.fields : [];
+      state.myBookings = Array.isArray(d.myBookings) ? d.myBookings : [];
+
+      // 自動預填老學員上次填寫的資料
+      if (state.member && state.member.lastAnswers) {
+        state.formValues = Object.assign({}, state.member.lastAnswers);
+      }
+      if (!state.formValues.name && state.member && state.member.name) {
+        state.formValues.name = state.member.name;
+      }
+      if (!state.formValues.phone && state.member && state.member.phone) {
+        state.formValues.phone = state.member.phone;
+      }
+
+      syncSelectedDateAndAdminDrafts();
+    }
+
+    function loadDemoData() {
+      const fmt = (offset) => {
+        const d = new Date(Date.now() + offset * 86400000);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      };
+      state.classes = [
+        { id: 'C001', date: fmt(1), startTime: '19:00', endTime: '20:00', time: '19:00 - 20:00', title: '基礎拳擊入門', tag: '新手推薦', coach: '阿凱教練', intensity: 2, capacity: 12, booked: 9 },
+        { id: 'C002', date: fmt(1), startTime: '20:15', endTime: '21:15', time: '20:15 - 21:15', title: '高強度拳擊燃脂', tag: '爆汗燃脂', coach: 'Tina 教練', intensity: 4, capacity: 10, booked: 9 },
+        { id: 'C003', date: fmt(1), startTime: '21:30', endTime: '22:30', time: '21:30 - 22:30', title: '實戰技巧與對練', tag: '進階專班', coach: '阿凱教練', intensity: 5, capacity: 8, booked: 8 },
+        { id: 'C004', date: fmt(2), startTime: '19:30', endTime: '20:30', time: '19:30 - 20:30', title: '女子專屬拳擊有氧', tag: '新手友善', coach: 'Tina 教練', intensity: 3, capacity: 12, booked: 6 },
+        { id: 'C005', date: fmt(3), startTime: '20:00', endTime: '21:00', time: '20:00 - 21:00', title: '沙包打擊力量課', tag: '肌力爆發', coach: '豪哥教練', intensity: 4, capacity: 10, booked: 7 }
+      ];
+      state.fields = [
+        { id: 'name', label: '真實姓名', type: 'text', placeholder: '請輸入您的真實姓名', options: [], required: true, enabled: true },
+        { id: 'phone', label: '聯絡手機', type: 'tel', placeholder: '09XX-XXX-XXX', options: [], required: true, enabled: true },
+        { id: 'level', label: '拳擊經驗', type: 'radio', placeholder: '', options: ['完全新手', '上過幾堂課', '有基礎/實戰'], required: true, enabled: true },
+        { id: 'gear', label: '需現場借用裝備', type: 'checkbox', placeholder: '', options: ['拳擊手套', '手綁帶', '護齒'], required: false, enabled: true },
+        { id: 'note', label: '身體狀況 / 舊傷備註', type: 'textarea', placeholder: '如有手腕或膝蓋舊傷請提前告知教練', options: [], required: false, enabled: true }
+      ];
+      state.member = { name: '王小明', phone: '0912-345-678', remainingCredits: 8 };
+      state.formValues = { name: '王小明', phone: '0912-345-678', level: '完全新手', gear: ['拳擊手套'] };
+      state.myBookings = [
+        { bookingId: 'BK-DEMO-101', classId: 'C004', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, status: '已報名', summary: '真實姓名：王小明 | 聯絡手機：0912-345-678' }
+      ];
+      syncSelectedDateAndAdminDrafts();
+    }
+
+    function syncSelectedDateAndAdminDrafts() {
+      const dates = getUniqueDates();
+      if (!state.selectedDate || !dates.includes(state.selectedDate)) {
+        state.selectedDate = dates[0] || '';
+      }
+      if (!state.selectedClassId && state.classes.length > 0) {
+        state.selectedClassId = state.classes[0].id;
+      }
+      state.adminDraftFields = JSON.parse(JSON.stringify(state.fields));
+      state.adminDraftSettings = Object.assign({}, state.settings);
+    }
+
+    async function postToGas(payload) {
+      // 使用 text/plain 避免跨網域 CORS OPTIONS preflight 問題（GAS 專屬技巧）
+      const res = await fetch(CONFIG.GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({
+          idToken: state.user.idToken,
+          userId: state.user.userId,
+          displayName: state.user.displayName
+        }, payload))
+      });
+      return res.json();
+    }
+
+    // =========================================================================
+    // 4. 畫面渲染核心
+    // =========================================================================
+    function getTheme() {
+      return THEMES[state.settings.theme] || THEMES.dark;
+    }
+
+    function applyThemeColors() {
+      const t = getTheme();
+      document.body.style.backgroundColor = t.bg;
+      document.body.style.color = t.text;
+      document.title = state.settings.gymName + ' — 課程報名';
+    }
+
+    function render() {
+      applyThemeColors();
+      const t = getTheme();
+      const app = document.getElementById('app');
+
+      const tabCols = state.isAdmin ? 'grid-cols-4' : 'grid-cols-3';
+
+      app.innerHTML = `
+        ${state.isDemo ? `
+          <div class="px-3 py-1.5 text-center text-xs font-semibold" style="background:${t.accentSoft}; color:${t.accent}; border-bottom:1px solid ${t.border}">
+            🧪 本地試玩模式（填入 config.js 後即自動連線 LINE 與 Google 試算表）
+          </div>
+        ` : ''}
+
+        <!-- Sticky Header -->
+        <header class="sticky top-0 z-30 backdrop-blur-md border-b" style="background:${t.surface}E6; border-color:${t.border}">
+          <div class="px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center text-lg font-black shrink-0 shadow-sm" style="background:${t.primary}; color:${t.primaryText}">🥊</div>
+              <div class="min-w-0">
+                <div class="text-sm font-extrabold truncate leading-tight">${escapeHtml(state.settings.gymName)}</div>
+                <div class="text-xs truncate opacity-70 leading-tight mt-0.5">${escapeHtml(state.settings.gymSubtitle)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${state.member && state.member.remainingCredits !== null && state.member.remainingCredits !== undefined ? `
+                <span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">剩 ${state.member.remainingCredits} 堂</span>
+              ` : ''}
+              <button id="openInfoBtn" type="button" class="text-xs px-2.5 py-1 rounded-full font-semibold border transition" style="background:${t.surfaceAlt}; border-color:${t.border}; color:${t.text}">館址</button>
+            </div>
+          </div>
+
+          <!-- Nav Tabs -->
+          <nav class="grid ${tabCols} text-xs font-bold">
+            ${renderTabBtn('schedule', '課表選課', t)}
+            ${renderTabBtn('form', '報名表單', t)}
+            ${renderTabBtn('bookings', `我的預約 (${state.myBookings.length})`, t)}
+            ${state.isAdmin ? renderTabBtn('admin', '⚙️ 管理', t) : ''}
+          </nav>
+        </header>
+
+        <!-- Main View -->
+        <main id="mainContent" class="flex-1 p-4 pb-10 space-y-4">
+          ${state.activeTab === 'schedule' ? renderScheduleView(t) : ''}
+          ${state.activeTab === 'form' ? renderFormView(t) : ''}
+          ${state.activeTab === 'bookings' ? renderBookingsView(t) : ''}
+          ${state.activeTab === 'admin' && state.isAdmin ? renderAdminView(t) : ''}
+        </main>
+      `;
+
+      bindGlobalEvents();
+      if (state.activeTab === 'schedule') bindScheduleEvents();
+      if (state.activeTab === 'form') bindFormEvents();
+      if (state.activeTab === 'bookings') bindBookingsEvents();
+      if (state.activeTab === 'admin' && state.isAdmin) bindAdminEvents();
+    }
+
+    function renderTabBtn(tabId, label, t) {
+      const active = state.activeTab === tabId;
+      return `
+        <button type="button" data-nav="${tabId}" class="nav-btn py-2.5 text-center border-b-2 transition" style="border-color:${active ? t.primary : 'transparent'}; color:${active ? t.primary : t.muted}">
+          ${label}
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 5. Tab 1: 課表選課畫面
+    // =========================================================================
+    function getUniqueDates() {
+      return Array.from(new Set(state.classes.map(c => c.date))).sort();
+    }
+
+    function formatShortDate(isoDate) {
+      const parts = isoDate.split('-').map(Number);
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      return {
+        weekday: WEEKDAYS[d.getDay()] || '',
+        md: `${parts[1]}/${parts[2]}`
+      };
+    }
+
+    function renderScheduleView(t) {
+      const dates = getUniqueDates();
+      if (dates.length === 0) {
+        return `
+          <div class="p-8 rounded-2xl text-center space-y-2" style="background:${t.surface}; border:1px solid ${t.border}">
+            <div class="text-3xl">📅</div>
+            <div class="text-sm font-bold">目前尚未排定開放中的課程</div>
+            <div class="text-xs" style="color:${t.muted}">請教練於 Google 試算表「課表設定」新增未來日期的開放課程。</div>
+          </div>
+        `;
+      }
+
+      const dayClasses = state.classes.filter(c => c.date === state.selectedDate);
+
+      return `
+        <!-- Greeting Hero -->
+        <div class="rounded-2xl p-4 flex items-center justify-between gap-3" style="background:linear-gradient(135deg, ${t.surface}, ${t.surfaceAlt}); border:1px solid ${t.border}">
+          <div>
+            <div class="text-xs font-bold" style="color:${t.accent}">HI, ${escapeHtml(state.user.displayName)} 👋</div>
+            <div class="text-base font-black mt-0.5 tracking-tight">挑一堂拳擊課，準備出拳！</div>
+          </div>
+          <button id="refreshBtn" type="button" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold" style="background:${t.primarySoft}; color:${t.primary}">↻ 更新名額</button>
+        </div>
+
+        <!-- Horizontal Date Picker -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          ${dates.map(dateStr => {
+            const active = dateStr === state.selectedDate;
+            const fd = formatShortDate(dateStr);
+            return `
+              <button type="button" data-date="${dateStr}" class="date-btn shrink-0 min-w-[68px] py-2.5 px-3 rounded-2xl text-center transition" style="background:${active ? t.primary : t.surface}; color:${active ? t.primaryText : t.text}; border:1px solid ${active ? t.primary : t.border}">
+                <div class="text-xs font-bold">${fd.weekday}</div>
+                <div class="text-xs opacity-85 mt-0.5 font-mono">${fd.md}</div>
+              </button>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Class Cards -->
+        <div class="space-y-3">
+          ${dayClasses.map(c => {
+            const left = Math.max(0, c.capacity - c.booked);
+            const isFull = left === 0;
+            const almostFull = !isFull && left <= 2;
+            const pct = c.capacity > 0 ? Math.min(100, Math.round((c.booked / c.capacity) * 100)) : 100;
+            const barColor = isFull ? '#64748B' : (almostFull ? t.accent : t.primary);
+            const alreadyBooked = state.myBookings.some(b => b.classId === c.id);
+
+            let btnText = '選擇此課程並填表 →';
+            let btnDisabled = false;
+            if (alreadyBooked) {
+              btnText = '✓ 你已預約此堂課';
+              btnDisabled = true;
+            } else if (isFull) {
+              if (state.settings.allowWaitlist) {
+                btnText = '名額已滿 — 登記候補 →';
+              } else {
+                btnText = '名額已滿';
+                btnDisabled = true;
+              }
+            }
+
+            return `
+              <div class="rounded-2xl p-4 space-y-3 shadow-sm" style="background:${t.surface}; border:1px solid ${t.border}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-xs font-mono font-extrabold" style="color:${t.primary}">${escapeHtml(c.time)}</span>
+                      ${c.tag ? `<span class="text-xs px-2 py-0.5 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">${escapeHtml(c.tag)}</span>` : ''}
+                    </div>
+                    <h3 class="text-base font-extrabold mt-1">${escapeHtml(c.title)}</h3>
+                    <div class="text-xs mt-0.5" style="color:${t.muted}">${escapeHtml(c.coach)} ・ 強度 ${'⚡'.repeat(c.intensity)}</div>
+                  </div>
+                </div>
+
+                <!-- Capacity Bar -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-semibold" style="color:${isFull ? t.muted : (almostFull ? t.accent : t.muted)}">
+                      ${isFull ? '已額滿' : (almostFull ? `🔥 最後 ${left} 個名額！` : `剩餘 ${left} / ${c.capacity} 名`)}
+                    </span>
+                    <span class="font-mono" style="color:${t.muted}">${c.booked}/${c.capacity}</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full overflow-hidden" style="background:${t.surfaceAlt}">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${barColor}"></div>
+                  </div>
+                </div>
+
+                <button type="button" data-pick-class="${c.id}" ${btnDisabled ? 'disabled' : ''} class="pick-class-btn w-full py-2.5 rounded-xl text-xs font-extrabold transition disabled:opacity-50" style="background:${btnDisabled || isFull ? t.surfaceAlt : t.primary}; color:${btnDisabled || isFull ? t.text : t.primaryText}">
+                  ${btnText}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. Tab 2: 動態自訂表單與預約成功票卡
+    // =========================================================================
+    function renderFormView(t) {
+      if (state.lastBooking) {
+        const bk = state.lastBooking;
+        const isWaitlist = bk.status === '候補';
+        return `
+          <div class="rounded-3xl overflow-hidden shadow-xl" style="background:${t.surface}; border:1px solid ${t.primary}">
+            <div class="p-5 text-center space-y-1" style="background:${t.primary}; color:${t.primaryText}">
+              <div class="text-xs font-extrabold uppercase tracking-widest opacity-85">${isWaitlist ? 'WAITLIST REGISTERED' : 'BOOKING CONFIRMED'}</div>
+              <div class="text-xl font-black">${isWaitlist ? '⏳ 候補登記成功' : '🥊 課程報名成功！'}</div>
+              <div class="text-xs opacity-90">${isWaitlist ? '若有人取消將依序自動遞補' : '期待在拳擊場上見到你'}</div>
+            </div>
+            <div class="p-5 space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-dashed" style="border-color:${t.border}">
+                <div>
+                  <div class="text-xs" style="color:${t.muted}">課程名稱</div>
+                  <div class="text-base font-extrabold">${escapeHtml(bk.title)}</div>
+                </div>
+                <span class="text-xs font-mono px-2.5 py-1 rounded-lg font-bold" style="background:${t.primarySoft}; color:${t.primary}">${escapeHtml(bk.bookingId)}</span>
+              </div>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <div style="color:${t.muted}">上課日期時間</div>
+                  <div class="font-bold mt-0.5">${escapeHtml(bk.dateTime)}</div>
+                </div>
+                <div>
+                  <div style="color:${t.muted}">指導教練 / 狀態</div>
+                  <div class="font-bold mt-0.5">${escapeHtml(bk.coach || '館內教練')}（${escapeHtml(bk.status)}）</div>
+                </div>
+              </div>
+              ${bk.summary ? `
+                <div class="p-3 rounded-2xl text-xs space-y-1 whitespace-pre-line" style="background:${t.surfaceAlt}">
+                  <div class="font-bold mb-1" style="color:${t.accent}">你的表單填寫紀錄：</div>
+                  <div>${escapeHtml(bk.summary)}</div>
+                </div>
+              ` : ''}
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" id="goMyBookingsBtn" class="py-2.5 rounded-xl text-xs font-extrabold" style="background:${t.primary}; color:${t.primaryText}">查看我的預約</button>
+                <button type="button" id="goScheduleBtn" class="py-2.5 rounded-xl text-xs font-bold" style="background:${t.surfaceAlt}; color:${t.text}">回課表頁</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const cls = state.classes.find(c => c.id === state.selectedClassId) || state.classes[0];
+      if (!cls) {
+        return `<div class="p-6 rounded-2xl text-center text-xs" style="background:${t.surface}; color:${t.muted}">請先回「課表選課」選擇一堂課程。</div>`;
+      }
+
+      const fd = formatShortDate(cls.date);
+      const isFull = cls.booked >= cls.capacity;
+      const enabledFields = state.fields.filter(f => f.enabled);
+
+      return `
+        <!-- Selected Class Banner -->
+        <div class="rounded-2xl p-3.5 flex items-center justify-between gap-2" style="background:${t.surface}; border:1px solid ${t.primary}">
+          <div class="min-w-0">
+            <div class="text-xs font-bold" style="color:${t.primary}">${cls.date} (${fd.weekday}) ${escapeHtml(cls.time)}</div>
+            <div class="text-sm font-extrabold truncate mt-0.5">${escapeHtml(cls.title)} ・ ${escapeHtml(cls.coach)}</div>
+          </div>
+          <button type="button" id="switchClassBtn" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold" style="background:${t.surfaceAlt}; color:${t.muted}">更換</button>
+        </div>
+
+        ${state.formError ? `
+          <div class="p-3 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">${escapeHtml(state.formError)}</div>
+        ` : ''}
+
+        <!-- Dynamic Custom Form -->
+        <form id="bookingForm" class="space-y-3">
+          ${enabledFields.length === 0 ? `
+            <div class="p-4 rounded-2xl text-center text-xs" style="background:${t.surface}; color:${t.muted}">此課程不需額外填表，直接點擊下方按鈕即可完成報名。</div>
+          ` : enabledFields.map(f => renderFieldCard(f, t)).join('')}
+
+          <button type="submit" ${state.submitting ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl text-sm font-black tracking-wide shadow-lg transition disabled:opacity-60" style="background:${t.primary}; color:${t.primaryText}">
+            ${state.submitting ? '正在送出報名...' : (isFull ? '送出候補登記' : '確認送出課程報名')}
+          </button>
+        </form>
+      `;
+    }
+
+    function renderFieldCard(f, t) {
+      const val = state.formValues[f.id];
+      const reqBadge = f.required
+        ? `<span class="ml-1 font-bold" style="color:${t.primary}">*</span>`
+        : `<span class="ml-1 text-xs font-normal opacity-60">(選填)</span>`;
+
+      let html = '';
+      if (f.type === 'text' || f.type === 'tel') {
+        html = `<input type="${f.type}" data-fid="${escapeHtml(f.id)}" data-ftype="${f.type}" value="${escapeHtml(val || '')}" placeholder="${escapeHtml(f.placeholder || '請輸入' + f.label)}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />`;
+      } else if (f.type === 'textarea') {
+        html = `<textarea rows="3" data-fid="${escapeHtml(f.id)}" data-ftype="textarea" placeholder="${escapeHtml(f.placeholder || '請輸入內容')}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">${escapeHtml(val || '')}</textarea>`;
+      } else if (f.type === 'select') {
+        html = `
+          <select data-fid="${escapeHtml(f.id)}" data-ftype="select" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">
+            <option value="">請選擇...</option>
+            ${f.options.map(o => `<option value="${escapeHtml(o)}" ${val === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}
+          </select>
+        `;
+      } else if (f.type === 'radio') {
+        html = `
+          <div class="flex flex-wrap gap-2">
+            ${f.options.map(o => {
+              const checked = val === o;
+              return `
+                <label class="cursor-pointer">
+                  <input type="radio" name="field_${escapeHtml(f.id)}" value="${escapeHtml(o)}" data-fid="${escapeHtml(f.id)}" data-ftype="radio" ${checked ? 'checked' : ''} class="sr-only" />
+                  <span class="inline-block px-3.5 py-2 rounded-xl text-xs font-bold transition" style="background:${checked ? t.primary : t.inputBg}; color:${checked ? t.primaryText : t.text}; border:1px solid ${checked ? t.primary : t.border}">${escapeHtml(o)}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } else if (f.type === 'checkbox') {
+        const arr = Array.isArray(val) ? val : [];
+        html = `
+          <div class="flex flex-wrap gap-2">
+            ${f.options.map(o => {
+              const checked = arr.includes(o);
+              return `
+                <label class="cursor-pointer">
+                  <input type="checkbox" value="${escapeHtml(o)}" data-fid="${escapeHtml(f.id)}" data-ftype="checkbox" ${checked ? 'checked' : ''} class="sr-only" />
+                  <span class="inline-block px-3.5 py-2 rounded-xl text-xs font-bold transition" style="background:${checked ? t.primarySoft : t.inputBg}; color:${checked ? t.primary : t.text}; border:1px solid ${checked ? t.primary : t.border}">${checked ? '✓ ' : ''}${escapeHtml(o)}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="p-4 rounded-2xl space-y-2" style="background:${t.surface}; border:1px solid ${t.border}">
+          <label class="block text-xs font-extrabold">${escapeHtml(f.label)}${reqBadge}</label>
+          ${html}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. Tab 3: 我的預約紀錄
+    // =========================================================================
+    function renderBookingsView(t) {
+      if (state.myBookings.length === 0) {
+        return `
+          <div class="p-8 rounded-2xl text-center space-y-2.5" style="background:${t.surface}; border:1px solid ${t.border}">
+            <div class="text-3xl">🥊</div>
+            <div class="text-sm font-extrabold">目前沒有進行中的預約</div>
+            <div class="text-xs" style="color:${t.muted}">去看看本週課表，挑一堂喜歡的拳擊課吧！</div>
+            <button type="button" id="emptyGoScheduleBtn" class="mt-2 px-5 py-2.5 rounded-xl text-xs font-extrabold" style="background:${t.primary}; color:${t.primaryText}">前往選課</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="text-xs font-semibold flex items-center justify-between" style="color:${t.muted}">
+          <span>共 ${state.myBookings.length} 筆預約紀錄</span>
+          ${state.settings.cancelCutoffHours > 0 ? `<span>開課前 ${state.settings.cancelCutoffHours} 小時內不可取消</span>` : ''}
+        </div>
+        <div class="space-y-3">
+          ${state.myBookings.map(bk => {
+            const isWait = bk.status === '候補';
+            return `
+              <div class="rounded-2xl p-4 space-y-2.5" style="background:${t.surface}; border:1px solid ${t.border}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-mono font-extrabold" style="color:${t.primary}">${escapeHtml(bk.dateTime)}</div>
+                    <div class="text-base font-extrabold mt-0.5">${escapeHtml(bk.title)}</div>
+                    <div class="text-xs mt-0.5" style="color:${t.muted}">單號：${escapeHtml(bk.bookingId)}</div>
+                  </div>
+                  <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-bold" style="background:${isWait ? t.accentSoft : t.primarySoft}; color:${isWait ? t.accent : t.primary}">${escapeHtml(bk.status)}</span>
+                </div>
+                ${bk.summary ? `<div class="text-xs p-2.5 rounded-xl leading-relaxed" style="background:${t.surfaceAlt}; color:${t.muted}">${escapeHtml(bk.summary)}</div>` : ''}
+                <div class="pt-2 border-t flex justify-end" style="border-color:${t.border}">
+                  <button type="button" data-cancel-id="${escapeHtml(bk.bookingId)}" class="cancel-btn text-xs px-3.5 py-1.5 rounded-xl font-bold transition" style="background:${t.surfaceAlt}; color:${t.text}">取消此預約</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. Tab 4: 教練 / 管理員專屬介面（自訂表單設計器 + 主題切換）
+    // =========================================================================
+    function renderAdminView(t) {
+      const ds = state.adminDraftSettings || state.settings;
+      return `
+        <div class="p-3.5 rounded-2xl text-xs" style="background:${t.accentSoft}; color:${t.accent}">
+          ⚙️ <strong>教練管理模式</strong>：在這裡修改主題與自訂表單欄位並儲存，會直接同步寫入 Google 試算表，所有學員立刻生效！
+        </div>
+
+        <!-- Gym & Theme Settings -->
+        <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
+          <h3 class="text-sm font-extrabold">1. 拳館外觀與主題風格</h3>
+
+          <div class="grid grid-cols-3 gap-2">
+            ${Object.values(THEMES).map(th => {
+              const active = ds.theme === th.id;
+              return `
+                <button type="button" data-pick-theme="${th.id}" class="admin-theme-btn p-2.5 rounded-xl text-left transition" style="background:${t.inputBg}; border:2px solid ${active ? t.primary : t.border}">
+                  <div class="flex gap-1 mb-1.5">
+                    ${th.swatches.map(c => `<span class="w-3.5 h-3.5 rounded-full border border-black/20" style="background:${c}"></span>`).join('')}
+                  </div>
+                  <div class="text-xs font-bold leading-tight">${th.name.replace('拳館', '').replace('拳擊', '')}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <label class="block text-xs mb-1" style="color:${t.muted}">拳館名稱</label>
+              <input id="adminGymName" type="text" value="${escapeHtml(ds.gymName)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs mb-1" style="color:${t.muted}">取消截止(開課前幾小時)</label>
+                <input id="adminCutoff" type="number" min="0" max="72" value="${Number(ds.cancelCutoffHours || 0)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+              </div>
+              <div class="flex items-end">
+                <label class="flex items-center gap-2 text-xs py-2 cursor-pointer">
+                  <input id="adminWaitlist" type="checkbox" ${ds.allowWaitlist ? 'checked' : ''} class="w-4 h-4" />
+                  額滿開放候補
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <button id="saveSettingsBtn" type="button" ${state.adminSaving ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition" style="background:${t.primary}; color:${t.primaryText}">
+            ${state.adminSaving ? '儲存中...' : '儲存外觀與規則設定'}
+          </button>
+        </section>
+
+        <!-- Custom Form Field Editor -->
+        <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold">2. 自訂報名表單欄位</h3>
+            <span class="text-xs" style="color:${t.muted}">共 ${state.adminDraftFields.length} 欄</span>
+          </div>
+
+          <div class="space-y-2">
+            ${state.adminDraftFields.map((f, idx) => `
+              <div class="p-2.5 rounded-xl flex items-center justify-between gap-2 ${f.enabled ? '' : 'opacity-50'}" style="background:${t.inputBg}; border:1px solid ${t.border}">
+                <div class="flex items-center gap-2 min-w-0">
+                  <input type="checkbox" data-ftoggle="${idx}" ${f.enabled ? 'checked' : ''} class="w-4 h-4 shrink-0" />
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">${escapeHtml(f.label)} <span class="font-normal opacity-60">(${TYPE_LABELS[f.type] || f.type})</span></div>
+                    ${f.options && f.options.length ? `<div class="text-xs truncate opacity-60">${escapeHtml(f.options.join(' / '))}</div>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" data-freq="${idx}" class="text-xs px-2 py-1 rounded-lg font-semibold" style="background:${f.required ? t.primarySoft : t.surfaceAlt}; color:${f.required ? t.primary : t.muted}">${f.required ? '必填' : '選填'}</button>
+                  <button type="button" data-fmove="${idx}" data-dir="-1" ${idx === 0 ? 'disabled' : ''} class="text-xs px-1.5 py-1 rounded-lg disabled:opacity-30" style="background:${t.surfaceAlt}">↑</button>
+                  <button type="button" data-fmove="${idx}" data-dir="1" ${idx === state.adminDraftFields.length - 1 ? 'disabled' : ''} class="text-xs px-1.5 py-1 rounded-lg disabled:opacity-30" style="background:${t.surfaceAlt}">↓</button>
+                  <button type="button" data-fdel="${idx}" class="text-xs px-1.5 py-1 rounded-lg text-rose-400" style="background:${t.surfaceAlt}">✕</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Add new field -->
+          <div class="pt-3 border-t space-y-2" style="border-color:${t.border}">
+            <div class="text-xs font-bold">＋ 新增自訂題目</div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="newFLabel" type="text" placeholder="題目名稱 (例：得知管道)" class="px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+              <select id="newFType" class="px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">
+                <option value="text">單行文字 (text)</option>
+                <option value="tel">電話號碼 (tel)</option>
+                <option value="radio">單選按鈕 (radio)</option>
+                <option value="checkbox">多選勾選 (checkbox)</option>
+                <option value="select">下拉選單 (select)</option>
+                <option value="textarea">多行備註 (textarea)</option>
+              </select>
+            </div>
+            <input id="newFOpts" type="text" placeholder="選項（單選/多選/下拉才需填，用逗號分隔）" class="hidden w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input id="newFReq" type="checkbox" checked class="w-4 h-4" /> 設為必填
+              </label>
+              <button id="addDraftFieldBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold" style="background:${t.surfaceAlt}; color:${t.text}">加入清單</button>
+            </div>
+          </div>
+
+          <button id="saveFieldsBtn" type="button" ${state.adminSaving ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-extrabold transition" style="background:${t.primary}; color:${t.primaryText}">
+            ${state.adminSaving ? '同步至試算表中...' : '儲存自訂表單至試算表'}
+          </button>
+        </section>
+      `;
+    }
+
+    // =========================================================================
+    // 9. 事件綁定
+    // =========================================================================
+    function bindGlobalEvents() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.nav;
+          state.formError = '';
+          if (state.activeTab !== 'form') state.lastBooking = null;
+          render();
+        });
+      });
+
+      const openInfoBtn = document.getElementById('openInfoBtn');
+      if (openInfoBtn) {
+        openInfoBtn.addEventListener('click', () => {
+          const t = getTheme();
+          const modal = document.getElementById('infoModal');
+          const card = document.getElementById('infoModalCard');
+          const okBtn = document.getElementById('okInfoModal');
+          card.style.backgroundColor = t.surface;
+          card.style.color = t.text;
+          card.style.border = `1px solid ${t.border}`;
+          okBtn.style.backgroundColor = t.primary;
+          okBtn.style.color = t.primaryText;
+          document.getElementById('infoModalBody').textContent = state.settings.gymInfo || '歡迎光臨！';
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        });
+      }
+    }
+
+    document.getElementById('closeInfoModal').addEventListener('click', closeInfoModal);
+    document.getElementById('okInfoModal').addEventListener('click', closeInfoModal);
+    function closeInfoModal() {
+      const modal = document.getElementById('infoModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function bindScheduleEvents() {
+      document.querySelectorAll('.date-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedDate = btn.dataset.date;
+          render();
+        });
+      });
+
+      document.querySelectorAll('.pick-class-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedClassId = btn.dataset.pickClass;
+          state.lastBooking = null;
+          state.formError = '';
+          state.activeTab = 'form';
+          render();
+        });
+      });
+
+      const refreshBtn = document.getElementById('refreshBtn');
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', async () => {
+          if (state.isDemo) {
+            showToast('目前為本地試玩模式，已為最新資料');
+            return;
+          }
+          showToast('正在更新最新名額...');
+          try {
+            await fetchInitialData();
+            render();
+            showToast('✅ 已更新最新課表名額');
+          } catch (e) {
+            showToast('更新失敗：' + e.message);
+          }
+        });
+      }
+    }
+
+    function bindFormEvents() {
+      const goMyBookingsBtn = document.getElementById('goMyBookingsBtn');
+      if (goMyBookingsBtn) {
+        goMyBookingsBtn.addEventListener('click', () => {
+          state.lastBooking = null;
+          state.activeTab = 'bookings';
+          render();
+        });
+      }
+      const goScheduleBtn = document.getElementById('goScheduleBtn');
+      if (goScheduleBtn) {
+        goScheduleBtn.addEventListener('click', () => {
+          state.lastBooking = null;
+          state.activeTab = 'schedule';
+          render();
+        });
+      }
+      const switchClassBtn = document.getElementById('switchClassBtn');
+      if (switchClassBtn) {
+        switchClassBtn.addEventListener('click', () => {
+          state.activeTab = 'schedule';
+          render();
+        });
+      }
+
+      const form = document.getElementById('bookingForm');
+      if (!form) return;
+
+      form.querySelectorAll('[data-fid]').forEach(el => {
+        const fid = el.dataset.fid;
+        const ftype = el.dataset.ftype;
+        el.addEventListener('change', () => {
+          if (ftype === 'checkbox') {
+            state.formValues[fid] = Array.from(form.querySelectorAll(`[data-fid="${fid}"]:checked`)).map(x => x.value);
+            render();
+          } else if (ftype === 'radio') {
+            state.formValues[fid] = el.value;
+            render();
+          } else {
+            state.formValues[fid] = el.value;
+          }
+        });
+        if (ftype === 'text' || ftype === 'tel' || ftype === 'textarea') {
+          el.addEventListener('input', () => {
+            state.formValues[fid] = el.value;
+          });
+        }
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (state.submitting) return;
+
+        const enabledFields = state.fields.filter(f => f.enabled);
+        for (const f of enabledFields) {
+          let v = state.formValues[f.id];
+          if (Array.isArray(v)) v = v.join('、');
+          v = String(v || '').trim();
+          if (f.required && !v) {
+            state.formError = `請填寫必填欄位：「${f.label}」`;
+            render();
+            return;
+          }
+        }
+
+        state.formError = '';
+        state.submitting = true;
+        render();
+
+        const cls = state.classes.find(c => c.id === state.selectedClassId);
+        if (state.isDemo) {
+          setTimeout(() => {
+            const isFull = cls.booked >= cls.capacity;
+            if (!isFull) cls.booked += 1;
+            const summaryLines = enabledFields
+              .map(f => {
+                let v = state.formValues[f.id];
+                if (Array.isArray(v)) v = v.join('、');
+                return v ? `${f.label}：${v}` : '';
+              })
+              .filter(Boolean);
+            const bk = {
+              bookingId: 'BK-DEMO-' + Math.floor(200 + Math.random() * 700),
+              classId: cls.id,
+              title: cls.title,
+              coach: cls.coach,
+              dateTime: `${cls.date} ${cls.time}`,
+              status: isFull ? '候補' : '已報名',
+              summary: summaryLines.join('\n')
+            };
+            state.myBookings.unshift(bk);
+            state.lastBooking = bk;
+            state.submitting = false;
+            render();
+            showToast('🥊 試玩報名成功！');
+          }, 450);
+          return;
+        }
+
+        try {
+          const res = await postToGas({
+            action: 'book',
+            classId: cls.id,
+            answers: state.formValues
+          });
+          if (!res.ok) {
+            state.formError = res.error || '報名失敗，請再試一次。';
+            state.submitting = false;
+            render();
+            return;
+          }
+
+          state.lastBooking = res.booking;
+          // 免費傳送報名成功確認訊息到 LINE 聊天室（0 推播額度）
+          await sendFreeLineReceipt(res.booking);
+          await fetchInitialData();
+          state.submitting = false;
+          render();
+        } catch (err) {
+          state.formError = '網路連線異常：' + err.message;
+          state.submitting = false;
+          render();
+        }
+      });
+    }
+
+    async function sendFreeLineReceipt(bk) {
+      try {
+        if (typeof liff !== 'undefined' && liff.isInClient()) {
+          await liff.sendMessages([{
+            type: 'text',
+            text: `🥊【${state.settings.gymName} 預約通知】\n狀態：${bk.status}\n課程：${bk.title}\n時間：${bk.dateTime}\n單號：${bk.bookingId}`
+          }]);
+        }
+      } catch (e) {
+        // 使用者未授權 chat_message.write 或於外部瀏覽器開啟時忽略即可
+      }
+    }
+
+    function bindBookingsEvents() {
+      const emptyBtn = document.getElementById('emptyGoScheduleBtn');
+      if (emptyBtn) {
+        emptyBtn.addEventListener('click', () => {
+          state.activeTab = 'schedule';
+          render();
+        });
+      }
+
+      document.querySelectorAll('.cancel-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const bookingId = btn.dataset.cancelId;
+          if (!confirm('確定要取消這堂課程的預約嗎？')) return;
+
+          if (state.isDemo) {
+            const bk = state.myBookings.find(b => b.bookingId === bookingId);
+            if (bk) {
+              const cls = state.classes.find(c => c.id === bk.classId);
+              if (cls && cls.booked > 0 && bk.status === '已報名') cls.booked -= 1;
+              state.myBookings = state.myBookings.filter(b => b.bookingId !== bookingId);
+              render();
+              showToast('已取消預約並釋出名額');
+            }
+            return;
+          }
+
+          showToast('正在取消預約...');
+          try {
+            const res = await postToGas({ action: 'cancel', bookingId });
+            if (!res.ok) {
+              alert(res.error || '無法取消此預約');
+              return;
+            }
+            await fetchInitialData();
+            render();
+            showToast('✅ 已取消預約');
+          } catch (err) {
+            alert('取消失敗：' + err.message);
+          }
+        });
+      });
+    }
+
+    function bindAdminEvents() {
+      document.querySelectorAll('.admin-theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const chosen = btn.dataset.pickTheme;
+          state.adminDraftSettings.theme = chosen;
+          state.settings.theme = chosen; // 即時預覽
+          render();
+        });
+      });
+
+      const gymNameEl = document.getElementById('adminGymName');
+      const cutoffEl = document.getElementById('adminCutoff');
+      const waitEl = document.getElementById('adminWaitlist');
+      if (gymNameEl) gymNameEl.addEventListener('input', () => { state.adminDraftSettings.gymName = gymNameEl.value; });
+      if (cutoffEl) cutoffEl.addEventListener('input', () => { state.adminDraftSettings.cancelCutoffHours = Number(cutoffEl.value || 0); });
+      if (waitEl) waitEl.addEventListener('change', () => { state.adminDraftSettings.allowWaitlist = waitEl.checked; });
+
+      document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+        state.settings = Object.assign(state.settings, state.adminDraftSettings);
+        if (state.isDemo) {
+          render();
+          showToast('✅ 已套用外觀與規則設定（試玩模式）');
+          return;
+        }
+        state.adminSaving = true;
+        render();
+        try {
+          const res = await postToGas({ action: 'saveSettings', settings: state.adminDraftSettings });
+          if (!res.ok) throw new Error(res.error);
+          showToast('✅ 設定已同步至 Google 試算表');
+        } catch (err) {
+          alert('儲存失敗：' + err.message);
+        } finally {
+          state.adminSaving = false;
+          render();
+        }
+      });
+
+      // Draft fields controls
+      document.querySelectorAll('[data-ftoggle]').forEach(el => {
+        el.addEventListener('change', () => {
+          state.adminDraftFields[Number(el.dataset.ftoggle)].enabled = el.checked;
+          render();
+        });
+      });
+      document.querySelectorAll('[data-freq]').forEach(el => {
+        el.addEventListener('click', () => {
+          const idx = Number(el.dataset.freq);
+          state.adminDraftFields[idx].required = !state.adminDraftFields[idx].required;
+          render();
+        });
+      });
+      document.querySelectorAll('[data-fmove]').forEach(el => {
+        el.addEventListener('click', () => {
+          const idx = Number(el.dataset.fmove);
+          const dir = Number(el.dataset.dir);
+          const target = idx + dir;
+          if (target >= 0 && target < state.adminDraftFields.length) {
+            [state.adminDraftFields[idx], state.adminDraftFields[target]] = [state.adminDraftFields[target], state.adminDraftFields[idx]];
+            render();
+          }
+        });
+      });
+      document.querySelectorAll('[data-fdel]').forEach(el => {
+        el.addEventListener('click', () => {
+          state.adminDraftFields.splice(Number(el.dataset.fdel), 1);
+          render();
+        });
+      });
+
+      const newFType = document.getElementById('newFType');
+      const newFOpts = document.getElementById('newFOpts');
+      newFType.addEventListener('change', () => {
+        const needsOpts = ['radio', 'checkbox', 'select'].includes(newFType.value);
+        newFOpts.classList.toggle('hidden', !needsOpts);
+      });
+
+      document.getElementById('addDraftFieldBtn').addEventListener('click', () => {
+        const label = document.getElementById('newFLabel').value.trim();
+        const type = newFType.value;
+        const required = document.getElementById('newFReq').checked;
+        if (!label) {
+          document.getElementById('newFLabel').focus();
+          return;
+        }
+        const needsOpts = ['radio', 'checkbox', 'select'].includes(type);
+        const rawOpts = newFOpts.value.trim();
+        const options = needsOpts
+          ? (rawOpts ? rawOpts.split(/[,，]/).map(s => s.trim()).filter(Boolean) : ['選項一', '選項二'])
+          : [];
+        state.adminDraftFields.push({
+          id: 'custom_' + Date.now(),
+          label,
+          type,
+          options,
+          required,
+          placeholder: '請輸入' + label,
+          enabled: true
+        });
+        render();
+        showToast('已加入清單，記得點下方「儲存」同步！');
+      });
+
+      document.getElementById('saveFieldsBtn').addEventListener('click', async () => {
+        if (state.adminDraftFields.length === 0) {
+          alert('至少需要保留 1 個欄位');
+          return;
+        }
+        if (state.isDemo) {
+          state.fields = JSON.parse(JSON.stringify(state.adminDraftFields));
+          render();
+          showToast('✅ 自訂表單已更新（可切換至「報名表單」查看）');
+          return;
+        }
+        state.adminSaving = true;
+        render();
+        try {
+          const res = await postToGas({ action: 'saveFields', fields: state.adminDraftFields });
+          if (!res.ok) throw new Error(res.error);
+          state.fields = res.fields || JSON.parse(JSON.stringify(state.adminDraftFields));
+          showToast('✅ 自訂表單已同步至 Google 試算表');
+        } catch (err) {
+          alert('儲存失敗：' + err.message);
+        } finally {
+          state.adminSaving = false;
+          render();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 10. 工具函式
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const t = getTheme();
+      el.textContent = msg;
+      el.style.backgroundColor = t.text;
+      el.style.color = t.bg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    bootstrap();
+  </script>
+</body>
+</html>
