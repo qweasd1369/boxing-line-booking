@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://static.line-scdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://profile.line-scdn.net; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://access.line.me https://liffsdk.line-scdn.net; base-uri 'self'; form-action 'self';" />
+  <meta name="referrer" content="no-referrer" />
   <title>拳擊課程線上報名</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -23,10 +25,9 @@
 </head>
 <body class="min-h-screen antialiased transition-colors duration-300">
   <div id="app" class="max-w-md mx-auto min-h-screen flex flex-col">
-    <!-- Loading Screen -->
     <div id="loadingOverlay" class="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center">
       <div class="spinner"></div>
-      <div class="text-sm font-semibold opacity-80">正在載入拳擊課表與表單...</div>
+      <div class="text-sm font-semibold opacity-80">正在安全驗證並載入拳擊課表...</div>
     </div>
   </div>
 
@@ -122,13 +123,13 @@
 
     const state = {
       isDemo: IS_DEMO,
-      isAdmin: IS_DEMO, // Demo 模式預設開啟管理員分頁方便測試
+      isAdmin: IS_DEMO,
+      authRequired: false,
       submitting: false,
       activeTab: 'schedule',
       selectedDate: '',
       selectedClassId: '',
       user: {
-        userId: IS_DEMO ? 'U_DEMO_USER' : '',
         displayName: IS_DEMO ? '試玩學員' : 'LINE 學員',
         idToken: ''
       },
@@ -138,7 +139,7 @@
         theme: 'dark',
         cancelCutoffHours: 2,
         allowWaitlist: true,
-        gymInfo: '📍 台北市範例路 100 號 2F\n⏰ 營業時間：週一至週日 10:00-22:00\n🧤 現場免費提供拳擊手套借用\n⚠️ 開課前 2 小時內如需請假請私訊教練'
+        gymInfo: '📍 台北市範例路 100 號 2F\n⏰ 營業時間：週一至週日 10:00-22:00\n🧤 現場免費提供拳擊手套借用'
       },
       member: null,
       classes: [],
@@ -147,14 +148,13 @@
       formValues: {},
       formError: '',
       lastBooking: null,
-      // Admin editor temp state
       adminDraftFields: [],
       adminDraftSettings: null,
       adminSaving: false
     };
 
     // =========================================================================
-    // 3. 初始化（LINE LIFF + GAS API 或 Demo 模式）
+    // 3. 安全初始化（強制透過 POST 傳遞 LINE ID Token，絕不放入網址列）
     // =========================================================================
     async function bootstrap() {
       applyThemeColors();
@@ -173,7 +173,6 @@
             return;
           }
           const profile = await liff.getProfile();
-          state.user.userId = profile.userId || '';
           state.user.displayName = profile.displayName || 'LINE 學員';
           state.user.idToken = liff.getIDToken() || '';
         }
@@ -181,28 +180,38 @@
         await fetchInitialData();
         render();
       } catch (err) {
-        document.getElementById('app').innerHTML = `
+        const app = document.getElementById('app');
+        app.innerHTML = `
           <div class="p-6 text-center space-y-3 mt-12">
             <div class="text-3xl">⚠️</div>
-            <div class="text-base font-bold">系統載入失敗</div>
+            <div class="text-base font-bold">系統安全驗證失敗</div>
             <div class="text-xs opacity-75 break-all">${escapeHtml(err.message || String(err))}</div>
-            <button onclick="location.reload()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">重新整理</button>
+            <button id="reloadBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white">重新載入</button>
           </div>
         `;
+        const btn = document.getElementById('reloadBtn');
+        if (btn) btn.addEventListener('click', () => location.reload());
       }
     }
 
-    async function fetchInitialData() {
-      const qs = new URLSearchParams({
-        action: 'init',
-        idToken: state.user.idToken,
-        userId: state.user.userId
+    async function postToGas(payload) {
+      // 全程使用 POST + text/plain，避免 CORS preflight 且絕不將 idToken 暴露於 URL
+      const res = await fetch(CONFIG.GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({
+          idToken: state.user.idToken
+        }, payload))
       });
-      const res = await fetch(`${CONFIG.GAS_API_URL}?${qs.toString()}`);
-      const json = await res.json();
+      return res.json();
+    }
+
+    async function fetchInitialData() {
+      const json = await postToGas({ action: 'init' });
       if (!json.ok) throw new Error(json.error || '無法讀取後端資料');
 
       const d = json.data;
+      state.authRequired = !!d.authRequired;
       state.settings = Object.assign(state.settings, d.settings || {});
       state.isAdmin = !!d.isAdmin;
       state.member = d.member || null;
@@ -210,7 +219,6 @@
       state.fields = Array.isArray(d.fields) ? d.fields : [];
       state.myBookings = Array.isArray(d.myBookings) ? d.myBookings : [];
 
-      // 自動預填老學員上次填寫的資料
       if (state.member && state.member.lastAnswers) {
         state.formValues = Object.assign({}, state.member.lastAnswers);
       }
@@ -227,17 +235,12 @@
     function loadDemoData() {
       const fmt = (offset) => {
         const d = new Date(Date.now() + offset * 86400000);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       };
       state.classes = [
         { id: 'C001', date: fmt(1), startTime: '19:00', endTime: '20:00', time: '19:00 - 20:00', title: '基礎拳擊入門', tag: '新手推薦', coach: '阿凱教練', intensity: 2, capacity: 12, booked: 9 },
         { id: 'C002', date: fmt(1), startTime: '20:15', endTime: '21:15', time: '20:15 - 21:15', title: '高強度拳擊燃脂', tag: '爆汗燃脂', coach: 'Tina 教練', intensity: 4, capacity: 10, booked: 9 },
-        { id: 'C003', date: fmt(1), startTime: '21:30', endTime: '22:30', time: '21:30 - 22:30', title: '實戰技巧與對練', tag: '進階專班', coach: '阿凱教練', intensity: 5, capacity: 8, booked: 8 },
-        { id: 'C004', date: fmt(2), startTime: '19:30', endTime: '20:30', time: '19:30 - 20:30', title: '女子專屬拳擊有氧', tag: '新手友善', coach: 'Tina 教練', intensity: 3, capacity: 12, booked: 6 },
-        { id: 'C005', date: fmt(3), startTime: '20:00', endTime: '21:00', time: '20:00 - 21:00', title: '沙包打擊力量課', tag: '肌力爆發', coach: '豪哥教練', intensity: 4, capacity: 10, booked: 7 }
+        { id: 'C003', date: fmt(2), startTime: '19:30', endTime: '20:30', time: '19:30 - 20:30', title: '女子專屬拳擊有氧', tag: '新手友善', coach: 'Tina 教練', intensity: 3, capacity: 12, booked: 6 }
       ];
       state.fields = [
         { id: 'name', label: '真實姓名', type: 'text', placeholder: '請輸入您的真實姓名', options: [], required: true, enabled: true },
@@ -249,7 +252,7 @@
       state.member = { name: '王小明', phone: '0912-345-678', remainingCredits: 8 };
       state.formValues = { name: '王小明', phone: '0912-345-678', level: '完全新手', gear: ['拳擊手套'] };
       state.myBookings = [
-        { bookingId: 'BK-DEMO-101', classId: 'C004', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, status: '已報名', summary: '真實姓名：王小明 | 聯絡手機：0912-345-678' }
+        { bookingId: 'BK-DEMO-101', classId: 'C003', title: '女子專屬拳擊有氧', dateTime: `${fmt(2)} 19:30 - 20:30`, status: '已報名', summary: '真實姓名：王小明 | 聯絡手機：0912-345-678' }
       ];
       syncSelectedDateAndAdminDrafts();
     }
@@ -264,20 +267,6 @@
       }
       state.adminDraftFields = JSON.parse(JSON.stringify(state.fields));
       state.adminDraftSettings = Object.assign({}, state.settings);
-    }
-
-    async function postToGas(payload) {
-      // 使用 text/plain 避免跨網域 CORS OPTIONS preflight 問題（GAS 專屬技巧）
-      const res = await fetch(CONFIG.GAS_API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(Object.assign({
-          idToken: state.user.idToken,
-          userId: state.user.userId,
-          displayName: state.user.displayName
-        }, payload))
-      });
-      return res.json();
     }
 
     // =========================================================================
@@ -298,17 +287,21 @@
       applyThemeColors();
       const t = getTheme();
       const app = document.getElementById('app');
-
       const tabCols = state.isAdmin ? 'grid-cols-4' : 'grid-cols-3';
 
       app.innerHTML = `
         ${state.isDemo ? `
           <div class="px-3 py-1.5 text-center text-xs font-semibold" style="background:${t.accentSoft}; color:${t.accent}; border-bottom:1px solid ${t.border}">
-            🧪 本地試玩模式（填入 config.js 後即自動連線 LINE 與 Google 試算表）
+            🧪 本地試玩模式
           </div>
         ` : ''}
 
-        <!-- Sticky Header -->
+        ${!state.isDemo && state.authRequired ? `
+          <div class="px-3 py-2 text-center text-xs font-semibold" style="background:${t.primarySoft}; color:${t.primary}; border-bottom:1px solid ${t.border}">
+            🔒 安全驗證已過期，請從 LINE 聊天室重新點擊預約連結
+          </div>
+        ` : ''}
+
         <header class="sticky top-0 z-30 backdrop-blur-md border-b" style="background:${t.surface}E6; border-color:${t.border}">
           <div class="px-4 py-3 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -320,13 +313,12 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               ${state.member && state.member.remainingCredits !== null && state.member.remainingCredits !== undefined ? `
-                <span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">剩 ${state.member.remainingCredits} 堂</span>
+                <span class="text-xs px-2.5 py-1 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">剩 ${Number(state.member.remainingCredits)} 堂</span>
               ` : ''}
               <button id="openInfoBtn" type="button" class="text-xs px-2.5 py-1 rounded-full font-semibold border transition" style="background:${t.surfaceAlt}; border-color:${t.border}; color:${t.text}">館址</button>
             </div>
           </div>
 
-          <!-- Nav Tabs -->
           <nav class="grid ${tabCols} text-xs font-bold">
             ${renderTabBtn('schedule', '課表選課', t)}
             ${renderTabBtn('form', '報名表單', t)}
@@ -335,7 +327,6 @@
           </nav>
         </header>
 
-        <!-- Main View -->
         <main id="mainContent" class="flex-1 p-4 pb-10 space-y-4">
           ${state.activeTab === 'schedule' ? renderScheduleView(t) : ''}
           ${state.activeTab === 'form' ? renderFormView(t) : ''}
@@ -354,8 +345,8 @@
     function renderTabBtn(tabId, label, t) {
       const active = state.activeTab === tabId;
       return `
-        <button type="button" data-nav="${tabId}" class="nav-btn py-2.5 text-center border-b-2 transition" style="border-color:${active ? t.primary : 'transparent'}; color:${active ? t.primary : t.muted}">
-          ${label}
+        <button type="button" data-nav="${escapeHtml(tabId)}" class="nav-btn py-2.5 text-center border-b-2 transition" style="border-color:${active ? t.primary : 'transparent'}; color:${active ? t.primary : t.muted}">
+          ${escapeHtml(label)}
         </button>
       `;
     }
@@ -368,11 +359,11 @@
     }
 
     function formatShortDate(isoDate) {
-      const parts = isoDate.split('-').map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const parts = String(isoDate || '').split('-').map(Number);
+      const d = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
       return {
         weekday: WEEKDAYS[d.getDay()] || '',
-        md: `${parts[1]}/${parts[2]}`
+        md: `${parts[1] || ''}/${parts[2] || ''}`
       };
     }
 
@@ -391,7 +382,6 @@
       const dayClasses = state.classes.filter(c => c.date === state.selectedDate);
 
       return `
-        <!-- Greeting Hero -->
         <div class="rounded-2xl p-4 flex items-center justify-between gap-3" style="background:linear-gradient(135deg, ${t.surface}, ${t.surfaceAlt}); border:1px solid ${t.border}">
           <div>
             <div class="text-xs font-bold" style="color:${t.accent}">HI, ${escapeHtml(state.user.displayName)} 👋</div>
@@ -400,21 +390,19 @@
           <button id="refreshBtn" type="button" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold" style="background:${t.primarySoft}; color:${t.primary}">↻ 更新名額</button>
         </div>
 
-        <!-- Horizontal Date Picker -->
         <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
           ${dates.map(dateStr => {
             const active = dateStr === state.selectedDate;
             const fd = formatShortDate(dateStr);
             return `
-              <button type="button" data-date="${dateStr}" class="date-btn shrink-0 min-w-[68px] py-2.5 px-3 rounded-2xl text-center transition" style="background:${active ? t.primary : t.surface}; color:${active ? t.primaryText : t.text}; border:1px solid ${active ? t.primary : t.border}">
-                <div class="text-xs font-bold">${fd.weekday}</div>
-                <div class="text-xs opacity-85 mt-0.5 font-mono">${fd.md}</div>
+              <button type="button" data-date="${escapeHtml(dateStr)}" class="date-btn shrink-0 min-w-[68px] py-2.5 px-3 rounded-2xl text-center transition" style="background:${active ? t.primary : t.surface}; color:${active ? t.primaryText : t.text}; border:1px solid ${active ? t.primary : t.border}">
+                <div class="text-xs font-bold">${escapeHtml(fd.weekday)}</div>
+                <div class="text-xs opacity-85 mt-0.5 font-mono">${escapeHtml(fd.md)}</div>
               </button>
             `;
           }).join('')}
         </div>
 
-        <!-- Class Cards -->
         <div class="space-y-3">
           ${dayClasses.map(c => {
             const left = Math.max(0, c.capacity - c.booked);
@@ -447,25 +435,24 @@
                       ${c.tag ? `<span class="text-xs px-2 py-0.5 rounded-full font-bold" style="background:${t.accentSoft}; color:${t.accent}">${escapeHtml(c.tag)}</span>` : ''}
                     </div>
                     <h3 class="text-base font-extrabold mt-1">${escapeHtml(c.title)}</h3>
-                    <div class="text-xs mt-0.5" style="color:${t.muted}">${escapeHtml(c.coach)} ・ 強度 ${'⚡'.repeat(c.intensity)}</div>
+                    <div class="text-xs mt-0.5" style="color:${t.muted}">${escapeHtml(c.coach)} ・ 強度 ${'⚡'.repeat(Math.max(1, Math.min(5, Number(c.intensity) || 3)))}</div>
                   </div>
                 </div>
 
-                <!-- Capacity Bar -->
                 <div class="space-y-1.5">
                   <div class="flex items-center justify-between text-xs">
                     <span class="font-semibold" style="color:${isFull ? t.muted : (almostFull ? t.accent : t.muted)}">
                       ${isFull ? '已額滿' : (almostFull ? `🔥 最後 ${left} 個名額！` : `剩餘 ${left} / ${c.capacity} 名`)}
                     </span>
-                    <span class="font-mono" style="color:${t.muted}">${c.booked}/${c.capacity}</span>
+                    <span class="font-mono" style="color:${t.muted}">${Number(c.booked)}/${Number(c.capacity)}</span>
                   </div>
                   <div class="w-full h-2 rounded-full overflow-hidden" style="background:${t.surfaceAlt}">
                     <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background:${barColor}"></div>
                   </div>
                 </div>
 
-                <button type="button" data-pick-class="${c.id}" ${btnDisabled ? 'disabled' : ''} class="pick-class-btn w-full py-2.5 rounded-xl text-xs font-extrabold transition disabled:opacity-50" style="background:${btnDisabled || isFull ? t.surfaceAlt : t.primary}; color:${btnDisabled || isFull ? t.text : t.primaryText}">
-                  ${btnText}
+                <button type="button" data-pick-class="${escapeHtml(c.id)}" ${btnDisabled ? 'disabled' : ''} class="pick-class-btn w-full py-2.5 rounded-xl text-xs font-extrabold transition disabled:opacity-50" style="background:${btnDisabled || isFull ? t.surfaceAlt : t.primary}; color:${btnDisabled || isFull ? t.text : t.primaryText}">
+                  ${escapeHtml(btnText)}
                 </button>
               </div>
             `;
@@ -531,10 +518,9 @@
       const enabledFields = state.fields.filter(f => f.enabled);
 
       return `
-        <!-- Selected Class Banner -->
         <div class="rounded-2xl p-3.5 flex items-center justify-between gap-2" style="background:${t.surface}; border:1px solid ${t.primary}">
           <div class="min-w-0">
-            <div class="text-xs font-bold" style="color:${t.primary}">${cls.date} (${fd.weekday}) ${escapeHtml(cls.time)}</div>
+            <div class="text-xs font-bold" style="color:${t.primary}">${escapeHtml(cls.date)} (${escapeHtml(fd.weekday)}) ${escapeHtml(cls.time)}</div>
             <div class="text-sm font-extrabold truncate mt-0.5">${escapeHtml(cls.title)} ・ ${escapeHtml(cls.coach)}</div>
           </div>
           <button type="button" id="switchClassBtn" class="shrink-0 text-xs px-3 py-1.5 rounded-xl font-bold" style="background:${t.surfaceAlt}; color:${t.muted}">更換</button>
@@ -544,14 +530,13 @@
           <div class="p-3 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30">${escapeHtml(state.formError)}</div>
         ` : ''}
 
-        <!-- Dynamic Custom Form -->
         <form id="bookingForm" class="space-y-3">
           ${enabledFields.length === 0 ? `
             <div class="p-4 rounded-2xl text-center text-xs" style="background:${t.surface}; color:${t.muted}">此課程不需額外填表，直接點擊下方按鈕即可完成報名。</div>
           ` : enabledFields.map(f => renderFieldCard(f, t)).join('')}
 
           <button type="submit" ${state.submitting ? 'disabled' : ''} class="w-full py-3.5 rounded-2xl text-sm font-black tracking-wide shadow-lg transition disabled:opacity-60" style="background:${t.primary}; color:${t.primaryText}">
-            ${state.submitting ? '正在送出報名...' : (isFull ? '送出候補登記' : '確認送出課程報名')}
+            ${state.submitting ? '正在安全驗證並送出...' : (isFull ? '送出候補登記' : '確認送出課程報名')}
           </button>
         </form>
       `;
@@ -565,9 +550,9 @@
 
       let html = '';
       if (f.type === 'text' || f.type === 'tel') {
-        html = `<input type="${f.type}" data-fid="${escapeHtml(f.id)}" data-ftype="${f.type}" value="${escapeHtml(val || '')}" placeholder="${escapeHtml(f.placeholder || '請輸入' + f.label)}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />`;
+        html = `<input type="${escapeHtml(f.type)}" maxlength="120" data-fid="${escapeHtml(f.id)}" data-ftype="${escapeHtml(f.type)}" value="${escapeHtml(val || '')}" placeholder="${escapeHtml(f.placeholder || '請輸入' + f.label)}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />`;
       } else if (f.type === 'textarea') {
-        html = `<textarea rows="3" data-fid="${escapeHtml(f.id)}" data-ftype="textarea" placeholder="${escapeHtml(f.placeholder || '請輸入內容')}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">${escapeHtml(val || '')}</textarea>`;
+        html = `<textarea rows="3" maxlength="500" data-fid="${escapeHtml(f.id)}" data-ftype="textarea" placeholder="${escapeHtml(f.placeholder || '請輸入內容')}" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">${escapeHtml(val || '')}</textarea>`;
       } else if (f.type === 'select') {
         html = `
           <select data-fid="${escapeHtml(f.id)}" data-ftype="select" class="w-full px-3.5 py-2.5 text-sm rounded-xl focus:outline-none" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">
@@ -632,7 +617,7 @@
       return `
         <div class="text-xs font-semibold flex items-center justify-between" style="color:${t.muted}">
           <span>共 ${state.myBookings.length} 筆預約紀錄</span>
-          ${state.settings.cancelCutoffHours > 0 ? `<span>開課前 ${state.settings.cancelCutoffHours} 小時內不可取消</span>` : ''}
+          ${state.settings.cancelCutoffHours > 0 ? `<span>開課前 ${Number(state.settings.cancelCutoffHours)} 小時內不可取消</span>` : ''}
         </div>
         <div class="space-y-3">
           ${state.myBookings.map(bk => {
@@ -665,10 +650,9 @@
       const ds = state.adminDraftSettings || state.settings;
       return `
         <div class="p-3.5 rounded-2xl text-xs" style="background:${t.accentSoft}; color:${t.accent}">
-          ⚙️ <strong>教練管理模式</strong>：在這裡修改主題與自訂表單欄位並儲存，會直接同步寫入 Google 試算表，所有學員立刻生效！
+          🔒 <strong>已驗證教練管理模式</strong>：在這裡修改主題與自訂表單欄位並儲存，會直接同步寫入 Google 試算表，所有學員立刻生效！
         </div>
 
-        <!-- Gym & Theme Settings -->
         <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
           <h3 class="text-sm font-extrabold">1. 拳館外觀與主題風格</h3>
 
@@ -676,11 +660,11 @@
             ${Object.values(THEMES).map(th => {
               const active = ds.theme === th.id;
               return `
-                <button type="button" data-pick-theme="${th.id}" class="admin-theme-btn p-2.5 rounded-xl text-left transition" style="background:${t.inputBg}; border:2px solid ${active ? t.primary : t.border}">
+                <button type="button" data-pick-theme="${escapeHtml(th.id)}" class="admin-theme-btn p-2.5 rounded-xl text-left transition" style="background:${t.inputBg}; border:2px solid ${active ? t.primary : t.border}">
                   <div class="flex gap-1 mb-1.5">
                     ${th.swatches.map(c => `<span class="w-3.5 h-3.5 rounded-full border border-black/20" style="background:${c}"></span>`).join('')}
                   </div>
-                  <div class="text-xs font-bold leading-tight">${th.name.replace('拳館', '').replace('拳擊', '')}</div>
+                  <div class="text-xs font-bold leading-tight">${escapeHtml(th.name.replace('拳館', '').replace('拳擊', ''))}</div>
                 </button>
               `;
             }).join('')}
@@ -689,12 +673,12 @@
           <div class="space-y-2">
             <div>
               <label class="block text-xs mb-1" style="color:${t.muted}">拳館名稱</label>
-              <input id="adminGymName" type="text" value="${escapeHtml(ds.gymName)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+              <input id="adminGymName" type="text" maxlength="60" value="${escapeHtml(ds.gymName)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-xs mb-1" style="color:${t.muted}">取消截止(開課前幾小時)</label>
-                <input id="adminCutoff" type="number" min="0" max="72" value="${Number(ds.cancelCutoffHours || 0)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+                <input id="adminCutoff" type="number" min="0" max="168" value="${Number(ds.cancelCutoffHours || 0)}" class="w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
               </div>
               <div class="flex items-end">
                 <label class="flex items-center gap-2 text-xs py-2 cursor-pointer">
@@ -710,11 +694,10 @@
           </button>
         </section>
 
-        <!-- Custom Form Field Editor -->
         <section class="p-4 rounded-2xl space-y-3" style="background:${t.surface}; border:1px solid ${t.border}">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-extrabold">2. 自訂報名表單欄位</h3>
-            <span class="text-xs" style="color:${t.muted}">共 ${state.adminDraftFields.length} 欄</span>
+            <span class="text-xs" style="color:${t.muted}">共 ${state.adminDraftFields.length} / 20 欄</span>
           </div>
 
           <div class="space-y-2">
@@ -723,7 +706,7 @@
                 <div class="flex items-center gap-2 min-w-0">
                   <input type="checkbox" data-ftoggle="${idx}" ${f.enabled ? 'checked' : ''} class="w-4 h-4 shrink-0" />
                   <div class="min-w-0">
-                    <div class="text-xs font-bold truncate">${escapeHtml(f.label)} <span class="font-normal opacity-60">(${TYPE_LABELS[f.type] || f.type})</span></div>
+                    <div class="text-xs font-bold truncate">${escapeHtml(f.label)} <span class="font-normal opacity-60">(${escapeHtml(TYPE_LABELS[f.type] || f.type)})</span></div>
                     ${f.options && f.options.length ? `<div class="text-xs truncate opacity-60">${escapeHtml(f.options.join(' / '))}</div>` : ''}
                   </div>
                 </div>
@@ -737,11 +720,10 @@
             `).join('')}
           </div>
 
-          <!-- Add new field -->
           <div class="pt-3 border-t space-y-2" style="border-color:${t.border}">
             <div class="text-xs font-bold">＋ 新增自訂題目</div>
             <div class="grid grid-cols-2 gap-2">
-              <input id="newFLabel" type="text" placeholder="題目名稱 (例：得知管道)" class="px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+              <input id="newFLabel" type="text" maxlength="80" placeholder="題目名稱 (例：得知管道)" class="px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
               <select id="newFType" class="px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}">
                 <option value="text">單行文字 (text)</option>
                 <option value="tel">電話號碼 (tel)</option>
@@ -751,7 +733,7 @@
                 <option value="textarea">多行備註 (textarea)</option>
               </select>
             </div>
-            <input id="newFOpts" type="text" placeholder="選項（單選/多選/下拉才需填，用逗號分隔）" class="hidden w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
+            <input id="newFOpts" type="text" maxlength="400" placeholder="選項（單選/多選/下拉才需填，用逗號分隔）" class="hidden w-full px-3 py-2 text-xs rounded-xl" style="background:${t.inputBg}; border:1px solid ${t.border}; color:${t.text}" />
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 text-xs cursor-pointer">
                 <input id="newFReq" type="checkbox" checked class="w-4 h-4" /> 設為必填
@@ -829,7 +811,7 @@
       if (refreshBtn) {
         refreshBtn.addEventListener('click', async () => {
           if (state.isDemo) {
-            showToast('目前為本地試玩模式，已為最新資料');
+            showToast('目前為本地試玩模式');
             return;
           }
           showToast('正在更新最新名額...');
@@ -939,7 +921,7 @@
             state.submitting = false;
             render();
             showToast('🥊 試玩報名成功！');
-          }, 450);
+          }, 400);
           return;
         }
 
@@ -957,7 +939,6 @@
           }
 
           state.lastBooking = res.booking;
-          // 免費傳送報名成功確認訊息到 LINE 聊天室（0 推播額度）
           await sendFreeLineReceipt(res.booking);
           await fetchInitialData();
           state.submitting = false;
@@ -978,9 +959,7 @@
             text: `🥊【${state.settings.gymName} 預約通知】\n狀態：${bk.status}\n課程：${bk.title}\n時間：${bk.dateTime}\n單號：${bk.bookingId}`
           }]);
         }
-      } catch (e) {
-        // 使用者未授權 chat_message.write 或於外部瀏覽器開啟時忽略即可
-      }
+      } catch (e) {}
     }
 
     function bindBookingsEvents() {
@@ -1009,7 +988,7 @@
             return;
           }
 
-          showToast('正在取消預約...');
+          showToast('正在安全取消預約...');
           try {
             const res = await postToGas({ action: 'cancel', bookingId });
             if (!res.ok) {
@@ -1031,7 +1010,7 @@
         btn.addEventListener('click', () => {
           const chosen = btn.dataset.pickTheme;
           state.adminDraftSettings.theme = chosen;
-          state.settings.theme = chosen; // 即時預覽
+          state.settings.theme = chosen;
           render();
         });
       });
@@ -1047,7 +1026,7 @@
         state.settings = Object.assign(state.settings, state.adminDraftSettings);
         if (state.isDemo) {
           render();
-          showToast('✅ 已套用外觀與規則設定（試玩模式）');
+          showToast('✅ 已套用外觀與規則設定');
           return;
         }
         state.adminSaving = true;
@@ -1064,7 +1043,6 @@
         }
       });
 
-      // Draft fields controls
       document.querySelectorAll('[data-ftoggle]').forEach(el => {
         el.addEventListener('change', () => {
           state.adminDraftFields[Number(el.dataset.ftoggle)].enabled = el.checked;
@@ -1111,6 +1089,10 @@
           document.getElementById('newFLabel').focus();
           return;
         }
+        if (state.adminDraftFields.length >= 20) {
+          alert('最多支援 20 個自訂欄位');
+          return;
+        }
         const needsOpts = ['radio', 'checkbox', 'select'].includes(type);
         const rawOpts = newFOpts.value.trim();
         const options = needsOpts
@@ -1137,7 +1119,7 @@
         if (state.isDemo) {
           state.fields = JSON.parse(JSON.stringify(state.adminDraftFields));
           render();
-          showToast('✅ 自訂表單已更新（可切換至「報名表單」查看）');
+          showToast('✅ 自訂表單已更新');
           return;
         }
         state.adminSaving = true;
