@@ -11,5 +11,5 @@
  */
 window.APP_CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbxpnNm2OTAHpTln6DhteLtc3YvTe9Yqf50ocQBdsr9jjwuV0ffkhTfyAat5PzmaTWE0/exec',
-  LIFF_ID: ''
+  LIFF_ID: '2013169303-UfD8CAyc'
 };
