@@ -26,7 +26,7 @@
     .spinner {
       width: 24px; height: 24px;
       border: 2.5px solid rgba(148,163,184,0.25);
-      border-top-color: #38BDF8;
+      border-top-color: #0284C7;
       border-radius: 9999px;
       animation: spin 0.7s linear infinite;
     }
@@ -61,7 +61,7 @@
       </div>
       <div id="payModalTarget" class="text-sm mono opacity-85"></div>
       <div id="payInfoBox" class="p-3.5 rounded-lg text-sm whitespace-pre-line leading-relaxed"></div>
-      <div id="payErrorBox" class="hidden p-3 rounded-lg text-sm bg-red-500/15 text-red-400 border border-red-500/40"></div>
+      <div id="payErrorBox" class="hidden p-3 rounded-lg text-sm font-medium bg-red-50 text-red-700 border border-red-300"></div>
       <form id="payForm" class="space-y-4">
         <div>
           <label class="block text-sm font-semibold mb-1.5 opacity-85">付款方式</label>
@@ -118,19 +118,21 @@
       clean: {
         id: 'clean',
         bg: '#F3F6FA',
+        dot: 'rgba(15, 23, 42, 0.06)',
         surface: '#FFFFFF',
-        surfaceAlt: '#E9EEF5',
-        border: '#CBD5E1',
+        surfaceAlt: '#F1F5F9',
+        border: '#D8E2EE',
         text: '#0F172A',
         muted: '#475569',
         primary: '#0F172A',
         primaryText: '#FFFFFF',
         accent: '#0284C7',
-        accentSoft: 'rgba(2, 132, 199, 0.12)',
+        accentSoft: 'rgba(2, 132, 199, 0.10)',
         ok: '#15803D',
         warn: '#B45309',
         danger: '#DC2626',
-        inputBg: '#F8FAFC'
+        inputBg: '#F8FAFC',
+        modalBackdrop: 'rgba(15, 23, 42, 0.50)'
       },
       neon: {
         id: 'neon',
@@ -178,7 +180,7 @@
       settings: {
         gymName: '吳柏燐拳擊課',
         gymSubtitle: '肯將拳擊運動訓練中心',
-        theme: 'dark',
+        theme: 'clean',
         allowCancel: false,
         cancelCutoffHours: 0,
         allowWaitlist: true,
@@ -287,10 +289,11 @@
       }
     }
 
-    function getTheme() { return THEMES[state.settings.theme] || THEMES.dark; }
+    function getTheme() { return THEMES[state.settings.theme] || THEMES.clean; }
     function applyThemeColors() {
       const t = getTheme();
       document.body.style.backgroundColor = t.bg;
+      document.body.style.backgroundImage = `radial-gradient(${t.dot || 'rgba(148, 163, 184, 0.12)'} 1px, transparent 1px)`;
       document.body.style.color = t.text;
       document.title = state.settings.gymName + ' — 線上預約';
     }
@@ -312,7 +315,7 @@
           </div>
         ` : ''}
 
-        <header class="sticky top-0 z-30 border-b backdrop-blur-md" style="background:${t.bg}F0; border-color:${t.border}">
+        <header class="sticky top-0 z-30 border-b backdrop-blur-md" style="background:${t.surface}F2; border-color:${t.border}">
           <div class="px-4 pt-4 pb-3 flex items-center justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
               <div class="w-1.5 h-9 rounded-full shrink-0" style="background:${t.accent}"></div>
@@ -577,7 +580,7 @@
           <div class="text-sm" style="color:${t.muted}">${escapeHtml(cls.coach)}</div>
         </div>
 
-        ${state.formError ? `<div class="p-3.5 rounded-lg text-sm font-medium border bg-red-500/15 text-red-400 border-red-500/40">${escapeHtml(state.formError)}</div>` : ''}
+        ${state.formError ? `<div class="p-3.5 rounded-lg text-sm font-semibold border" style="background:${t.danger}14; color:${t.danger}; border-color:${t.danger}55">${escapeHtml(state.formError)}</div>` : ''}
 
         <form id="bookingForm" class="rounded-xl p-5 border space-y-5" style="background:${t.surface}; border-color:${t.border}">
           ${enabledFields.map(f => renderFieldRow(f, t)).join('')}
