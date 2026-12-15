@@ -10,134 +10,151 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="./config.js"></script>
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
-      background-color: #090A0C;
-      background-image: radial-gradient(rgba(148, 163, 184, 0.09) 1px, transparent 1px);
-      background-size: 20px 20px;
-      color: #F1F5F9;
+      background-color: #F3F6FA;
+      background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: #0F172A;
+      font-size: 16px;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
     }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
-    .panel { background: #101216; border: 1px solid #222630; }
-    .inp { background: #0B0D11; border: 1px solid #272C38; color: #F1F5F9; }
-    .inp:focus { outline: none; border-color: #38BDF8; }
-    .btn-primary { background: #F1F5F9; color: #090A0C; }
-    .btn-primary:hover { background: #FFFFFF; }
-    .btn-signal { background: #0EA5E9; color: #090A0C; }
-    .btn-signal:hover { background: #38BDF8; }
-    .btn-ghost { background: #14171D; border: 1px solid #262B36; color: #CBD5E1; }
-    .btn-ghost:hover { background: #1C2029; color: #FFFFFF; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .panel {
+      background: #FFFFFF;
+      border: 1px solid #D8E2EE;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .inp {
+      background: #F8FAFC;
+      border: 1px solid #CBD5E1;
+      color: #0F172A;
+      font-size: 16px;
+    }
+    .inp:focus {
+      outline: none;
+      background: #FFFFFF;
+      border-color: #0284C7;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+    .btn-primary { background: #0F172A; color: #FFFFFF; }
+    .btn-primary:hover { background: #1E293B; }
+    .btn-signal { background: #0284C7; color: #FFFFFF; }
+    .btn-signal:hover { background: #0369A1; }
+    .btn-ghost { background: #FFFFFF; border: 1px solid #CBD5E1; color: #334155; }
+    .btn-ghost:hover { background: #F1F5F9; color: #0F172A; border-color: #94A3B8; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .spinner { width: 18px; height: 18px; border: 2px solid #222630; border-top-color: #38BDF8; border-radius: 9999px; animation: spin 0.7s linear infinite; }
+    .spinner { width: 24px; height: 24px; border: 2.5px solid #CBD5E1; border-top-color: #0284C7; border-radius: 9999px; animation: spin 0.7s linear infinite; }
   </style>
 </head>
 <body class="min-h-screen antialiased">
   <div id="root"></div>
 
   <!-- Single Slot / Group Class Modal -->
-  <div id="classModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75">
-    <div class="panel w-full max-w-lg rounded-lg p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-[#222630]">
-        <h3 id="classModalTitle" class="text-sm font-semibold">新增時段</h3>
-        <button id="closeClassModal" type="button" class="text-xs text-slate-400 hover:text-white">關閉</button>
+  <div id="classModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-[2px]">
+    <div class="panel w-full max-w-lg rounded-t-2xl sm:rounded-xl p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <h3 id="classModalTitle" class="text-lg font-bold text-slate-900">新增時段</h3>
+        <button id="closeClassModal" type="button" class="btn-ghost text-sm px-3 py-1.5 rounded-lg font-medium">關閉</button>
       </div>
-      <form id="classForm" class="space-y-3.5 text-xs">
+      <form id="classForm" class="space-y-4 text-sm">
         <input type="hidden" id="cfId" />
         <input type="hidden" id="cfType" />
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div><label class="block text-slate-400 mb-1">日期 *</label><input id="cfDate" type="date" required class="inp w-full px-3 py-2 rounded-md mono" /></div>
-          <div><label class="block text-slate-400 mb-1">開始時間 *</label><input id="cfStart" type="time" required class="inp w-full px-3 py-2 rounded-md mono" /></div>
-          <div><label class="block text-slate-400 mb-1">結束時間</label><input id="cfEnd" type="time" class="inp w-full px-3 py-2 rounded-md mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">日期 *</label><input id="cfDate" type="date" required class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">開始時間 *</label><input id="cfStart" type="time" required class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">結束時間</label><input id="cfEnd" type="time" class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><label class="block text-slate-400 mb-1">課程名稱 *</label><input id="cfTitle" type="text" maxlength="60" required class="inp w-full px-3 py-2 rounded-md" /></div>
-          <div><label class="block text-slate-400 mb-1">標籤</label><input id="cfTag" type="text" maxlength="30" class="inp w-full px-3 py-2 rounded-md" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">課程名稱 *</label><input id="cfTitle" type="text" maxlength="60" required class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">標籤</label><input id="cfTag" type="text" maxlength="30" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="col-span-2 sm:col-span-1"><label class="block text-slate-400 mb-1">教練</label><input id="cfCoach" type="text" maxlength="40" value="吳柏燐教練" class="inp w-full px-3 py-2 rounded-md" /></div>
-          <div><label class="block text-slate-400 mb-1">強度 (1–5)</label><input id="cfIntensity" type="number" min="1" max="5" value="3" class="inp w-full px-3 py-2 rounded-md mono" /></div>
-          <div id="cfCapWrap"><label class="block text-slate-400 mb-1">名額上限</label><input id="cfCapacity" type="number" min="1" max="200" value="10" class="inp w-full px-3 py-2 rounded-md mono" /></div>
-          <div><label class="block text-slate-400 mb-1">狀態</label><select id="cfStatus" class="inp w-full px-3 py-2 rounded-md"><option value="開放">開放</option><option value="關閉">關閉</option></select></div>
+          <div class="col-span-2 sm:col-span-1"><label class="block text-slate-600 font-medium mb-1.5">教練</label><input id="cfCoach" type="text" maxlength="40" value="吳柏燐教練" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">強度 (1–5)</label><input id="cfIntensity" type="number" min="1" max="5" value="3" class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+          <div id="cfCapWrap"><label class="block text-slate-600 font-medium mb-1.5">名額上限</label><input id="cfCapacity" type="number" min="1" max="200" value="10" class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">狀態</label><select id="cfStatus" class="inp w-full px-3.5 py-3 rounded-lg"><option value="開放">開放</option><option value="關閉">關閉</option></select></div>
         </div>
-        <div class="flex justify-end gap-2 pt-3 border-t border-[#222630]">
-          <button type="button" id="cancelClassModal" class="btn-ghost px-4 py-2 rounded-md font-medium">取消</button>
-          <button type="submit" id="saveClassBtn" class="btn-primary px-5 py-2 rounded-md font-semibold">儲存</button>
+        <div class="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-4 border-t border-slate-200">
+          <button type="button" id="cancelClassModal" class="btn-ghost px-5 py-3 rounded-lg text-base font-medium">取消</button>
+          <button type="submit" id="saveClassBtn" class="btn-primary px-6 py-3 rounded-lg text-base font-semibold">儲存</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Batch Open 1-on-1 Calendar Slots Modal -->
-  <div id="batchModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75">
-    <div class="panel w-full max-w-xl rounded-lg p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b border-[#222630]">
+  <div id="batchModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-[2px]">
+    <div class="panel w-full max-w-xl rounded-t-2xl sm:rounded-xl p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <h3 class="text-sm font-semibold">批次新增 1對1 時段</h3>
-          <p class="text-xs text-slate-400 mt-0.5">每格鎖定 1 人專屬名額，已存在時段將自動跳過</p>
+          <h3 class="text-lg font-bold text-slate-900">批次新增 1對1 時段</h3>
+          <p class="text-sm text-slate-500 mt-0.5">每格鎖定 1 人專屬名額，重複時段自動跳過</p>
         </div>
-        <button id="closeBatchModal" type="button" class="text-xs text-slate-400 hover:text-white">關閉</button>
+        <button id="closeBatchModal" type="button" class="btn-ghost shrink-0 text-sm px-3 py-1.5 rounded-lg font-medium">關閉</button>
       </div>
-      <form id="batchForm" class="space-y-4 text-xs">
+      <form id="batchForm" class="space-y-4 text-sm">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div><label class="block text-slate-400 mb-1">開始日期</label><input id="bfStartDate" type="date" required class="inp w-full px-3 py-2 rounded-md mono" /></div>
-          <div><label class="block text-slate-400 mb-1">結束日期</label><input id="bfEndDate" type="date" required class="inp w-full px-3 py-2 rounded-md mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">開始日期</label><input id="bfStartDate" type="date" required class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">結束日期</label><input id="bfEndDate" type="date" required class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
         </div>
         <div>
-          <label class="block text-slate-400 mb-1.5">開放星期</label>
+          <label class="block text-slate-600 font-medium mb-2">開放星期</label>
           <div class="grid grid-cols-7 gap-1.5" id="bfWeekdays"></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label class="block text-slate-400 mb-1">每堂時長</label>
-            <select id="bfDuration" class="inp w-full px-3 py-2 rounded-md">
+            <label class="block text-slate-600 font-medium mb-1.5">每堂時長</label>
+            <select id="bfDuration" class="inp w-full px-3.5 py-3 rounded-lg">
               <option value="60">60 分鐘</option>
               <option value="90">90 分鐘</option>
               <option value="45">45 分鐘</option>
             </select>
           </div>
-          <div><label class="block text-slate-400 mb-1">時段名稱</label><input id="bfTitle" type="text" maxlength="60" value="1對1 拳擊私人教學" class="inp w-full px-3 py-2 rounded-md" /></div>
-          <div><label class="block text-slate-400 mb-1">指導教練</label><input id="bfCoach" type="text" maxlength="40" value="吳柏燐教練" class="inp w-full px-3 py-2 rounded-md" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">時段名稱</label><input id="bfTitle" type="text" maxlength="60" value="1對1 拳擊私人教學" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+          <div><label class="block text-slate-600 font-medium mb-1.5">指導教練</label><input id="bfCoach" type="text" maxlength="40" value="吳柏燐教練" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
         </div>
 
-        <div class="p-3 rounded-md bg-[#0C0E12] border border-[#222630] space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-slate-400 font-medium">快速選取</span>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" data-hpreset="morning" class="hpreset-btn btn-ghost px-2.5 py-1 rounded-md">上午 09–11</button>
-              <button type="button" data-hpreset="afternoon" class="hpreset-btn btn-ghost px-2.5 py-1 rounded-md">下午 13–17</button>
-              <button type="button" data-hpreset="evening" class="hpreset-btn btn-ghost px-2.5 py-1 rounded-md">晚間 18–21</button>
-              <button type="button" data-hpreset="all" class="hpreset-btn btn-ghost px-2.5 py-1 rounded-md">全選</button>
-              <button type="button" data-hpreset="clear" class="hpreset-btn btn-ghost px-2.5 py-1 rounded-md text-red-400">清空</button>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="space-y-2">
+            <span class="block text-slate-600 font-semibold text-sm">快速選取時段</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-hpreset="morning" class="hpreset-btn btn-ghost px-3 py-2 rounded-lg text-sm font-medium">上午 09–11</button>
+              <button type="button" data-hpreset="afternoon" class="hpreset-btn btn-ghost px-3 py-2 rounded-lg text-sm font-medium">下午 13–17</button>
+              <button type="button" data-hpreset="evening" class="hpreset-btn btn-ghost px-3 py-2 rounded-lg text-sm font-medium">晚間 18–21</button>
+              <button type="button" data-hpreset="all" class="hpreset-btn btn-ghost px-3 py-2 rounded-lg text-sm font-medium">全選</button>
+              <button type="button" data-hpreset="clear" class="hpreset-btn btn-ghost px-3 py-2 rounded-lg text-sm font-medium text-red-600">清空</button>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#222630]">
-            <span class="text-slate-500">自訂時間（例 13:30）</span>
-            <input id="bfCustomTime" type="time" value="13:30" class="inp px-2.5 py-1 rounded-md mono" />
-            <button type="button" id="bfAddCustomTimeBtn" class="btn-ghost px-2.5 py-1 rounded-md font-medium">加入</button>
+          <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-200">
+            <span class="text-slate-600 text-sm">自訂時間：</span>
+            <input id="bfCustomTime" type="time" value="13:30" class="inp px-3 py-2 rounded-lg mono" />
+            <button type="button" id="bfAddCustomTimeBtn" class="btn-signal px-4 py-2 rounded-lg text-sm font-semibold">加入</button>
           </div>
         </div>
 
         <div>
-          <div class="flex items-center justify-between mb-1.5">
-            <label class="text-slate-400">開始時間（可多選）</label>
-            <span id="bfSelectedCount" class="text-sky-400 mono"></span>
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-slate-600 font-medium">開始時間（點擊多選）</label>
+            <span id="bfSelectedCount" class="text-sky-700 font-semibold mono text-sm"></span>
           </div>
-          <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5" id="bfHoursGrid"></div>
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2" id="bfHoursGrid"></div>
         </div>
 
-        <div id="bfPreviewSummary" class="p-2.5 rounded-md bg-[#0C0E12] border border-[#222630] text-sky-300 font-medium text-center mono"></div>
+        <div id="bfPreviewSummary" class="p-3 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 font-semibold text-center text-sm mono"></div>
 
-        <div class="flex justify-end gap-2 pt-3 border-t border-[#222630]">
-          <button type="button" id="cancelBatchModal" class="btn-ghost px-4 py-2 rounded-md font-medium">取消</button>
-          <button type="submit" id="saveBatchBtn" class="btn-primary px-5 py-2 rounded-md font-semibold">建立這些時段</button>
+        <div class="grid grid-cols-2 sm:flex sm:justify-end gap-2.5 pt-4 border-t border-slate-200">
+          <button type="button" id="cancelBatchModal" class="btn-ghost px-5 py-3 rounded-lg text-base font-medium">取消</button>
+          <button type="submit" id="saveBatchBtn" class="btn-signal px-6 py-3 rounded-lg text-base font-semibold">建立這些時段</button>
         </div>
       </form>
     </div>
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-md bg-[#181B22] border border-[#2E3545] text-slate-100 text-xs font-medium shadow-xl transition-opacity duration-200 opacity-0 pointer-events-none"></div>
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 sm:right-6 z-50 px-5 py-3 rounded-lg bg-slate-900 text-white text-sm font-semibold shadow-xl transition-opacity duration-200 opacity-0 pointer-events-none"></div>
 
   <script>
     const CONFIG = window.APP_CONFIG || { GAS_API_URL: '' };
@@ -148,13 +165,13 @@
     const customAddedHours = [];
 
     const ICONS = {
-      cal: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
-      layers: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>',
-      list: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
-      grid: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
-      users: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-      sliders: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
-      shield: '<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+      cal: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+      layers: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>',
+      list: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+      grid: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+      users: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      sliders: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
+      shield: '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
     };
 
     const nowInit = new Date();
@@ -224,43 +241,47 @@
     }
 
     // =========================================================================
-    // 1. 登入畫面（冷冽精密科技感）
+    // 1. 登入畫面（明亮精密科技風格，大字體手機友善）
     // =========================================================================
-    function render() {
+    function render(restoreFocusId) {
       const root = document.getElementById('root');
       if (!state.token) { renderLoginScreen(root); return; }
       renderAdminShell(root);
+      if (restoreFocusId) {
+        const el = document.getElementById(restoreFocusId);
+        if (el) { el.focus(); const len = el.value.length; try { el.setSelectionRange(len, len); } catch (e) {} }
+      }
     }
 
     function renderLoginScreen(root) {
       root.innerHTML = `
         <div class="min-h-screen flex items-center justify-center p-4">
-          <div class="panel w-full max-w-sm rounded-lg p-7 space-y-6">
+          <div class="panel w-full max-w-md rounded-xl p-6 sm:p-8 space-y-6">
             <div class="flex items-start gap-3">
-              <div class="w-1 h-9 rounded-full bg-sky-400 shrink-0 mt-0.5"></div>
+              <div class="w-1.5 h-11 rounded-full bg-sky-600 shrink-0 mt-0.5"></div>
               <div>
-                <h1 class="text-base font-bold tracking-tight">吳柏燐拳擊課</h1>
-                <p class="text-xs text-slate-400 mono mt-0.5">ADMIN CONSOLE / ACCESS</p>
+                <h1 class="text-2xl font-bold tracking-tight text-slate-900">吳柏燐拳擊課</h1>
+                <p class="text-sm text-slate-500 mono mt-0.5">ADMIN CONSOLE / ACCESS</p>
               </div>
             </div>
-            ${state.loginError ? `<div class="p-3 rounded-md text-xs bg-red-500/10 text-red-400 border border-red-500/30">${escapeHtml(state.loginError)}</div>` : ''}
+            ${state.loginError ? `<div class="p-3.5 rounded-lg text-sm font-medium bg-red-50 text-red-700 border border-red-200">${escapeHtml(state.loginError)}</div>` : ''}
             <form id="loginForm" class="space-y-4">
               <div>
-                <label class="block text-xs text-slate-400 mb-1.5">帳號</label>
-                <input id="loginUser" type="text" autocomplete="username" required class="inp w-full px-3.5 py-2.5 text-sm rounded-md mono" />
+                <label class="block text-sm font-semibold text-slate-700 mb-1.5">管理員帳號</label>
+                <input id="loginUser" type="text" autocomplete="username" required class="inp w-full px-4 py-3.5 rounded-lg mono" />
               </div>
               <div>
-                <label class="block text-xs text-slate-400 mb-1.5">密碼</label>
+                <label class="block text-sm font-semibold text-slate-700 mb-1.5">密碼</label>
                 <div class="relative">
-                  <input id="loginPass" type="password" autocomplete="current-password" required class="inp w-full px-3.5 py-2.5 pr-12 text-sm rounded-md" />
-                  <button type="button" id="togglePwBtn" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-500 hover:text-slate-200">顯示</button>
+                  <input id="loginPass" type="password" autocomplete="current-password" required class="inp w-full px-4 py-3.5 pr-16 rounded-lg" />
+                  <button type="button" id="togglePwBtn" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-slate-500 hover:text-slate-900 px-1 py-1">顯示</button>
                 </div>
               </div>
-              <button type="submit" ${state.loginLoading ? 'disabled' : ''} class="btn-primary w-full py-2.5 rounded-md text-xs font-semibold tracking-wide transition disabled:opacity-50">
+              <button type="submit" ${state.loginLoading ? 'disabled' : ''} class="btn-primary w-full py-3.5 rounded-lg text-base font-semibold tracking-wide transition disabled:opacity-50">
                 ${state.loginLoading ? '驗證中...' : '登入控制台'}
               </button>
             </form>
-            <div class="pt-3 border-t border-[#222630] flex items-center justify-between text-[11px] text-slate-500 mono">
+            <div class="pt-3 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 mono">
               <span>SESSION 120M</span>
               <span>ENCRYPTED AUTH</span>
             </div>
@@ -286,13 +307,13 @@
     }
 
     // =========================================================================
-    // 2. 主控制台外殼（碳黑精密科技風格，已移除堂數調整）
+    // 2. 主控制台外殼（明亮科技白底 + 手機優先大字與好點選分頁列）
     // =========================================================================
     function renderAdminShell(root) {
       const minsLeft = Math.max(0, Math.floor((state.expiresAt - Date.now()) / 60000));
       const d = state.data;
       const pendingBadge = d && d.stats && d.stats.pendingReview > 0
-        ? `<span class="px-1.5 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-300 font-semibold mono">${d.stats.pendingReview}</span>` : '';
+        ? `<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-bold mono">${d.stats.pendingReview}</span>` : '';
 
       const NAV_ITEMS = [
         { id: 'oneOnOne', label: '1對1 行事曆', icon: ICONS.cal },
@@ -306,39 +327,42 @@
 
       root.innerHTML = `
         <div class="min-h-screen flex flex-col lg:flex-row">
-          <aside class="lg:w-60 shrink-0 border-b lg:border-b-0 lg:border-r border-[#222630] bg-[#0C0E12] p-4 flex flex-col justify-between gap-4">
-            <div class="space-y-5">
-              <div class="flex items-center justify-between lg:block px-1">
+          <aside class="sticky top-0 z-30 lg:static lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white/95 backdrop-blur px-4 py-3 lg:p-5 flex flex-col justify-between gap-3">
+            <div class="space-y-3 lg:space-y-5">
+              <div class="flex items-center justify-between lg:block">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-1 h-7 rounded-full bg-sky-400"></div>
+                  <div class="w-1.5 h-8 rounded-full bg-sky-600"></div>
                   <div>
-                    <div class="text-sm font-bold tracking-tight">吳柏燐拳擊課</div>
-                    <div class="text-[10px] text-slate-500 mono">ADMIN CONSOLE</div>
+                    <div class="text-lg font-bold tracking-tight text-slate-900">吳柏燐拳擊課</div>
+                    <div class="text-xs text-slate-500 mono">ADMIN CONSOLE</div>
                   </div>
                 </div>
-                <button id="logoutBtnMobile" type="button" class="lg:hidden btn-ghost text-xs px-2.5 py-1 rounded-md">登出</button>
+                <div class="flex items-center gap-2 lg:hidden">
+                  <button id="refreshMobileBtn" type="button" class="btn-ghost text-sm px-3 py-2 rounded-lg font-medium">更新</button>
+                  <button id="logoutBtnMobile" type="button" class="btn-ghost text-sm px-3 py-2 rounded-lg font-medium text-red-600">登出</button>
+                </div>
               </div>
-              <nav class="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
+              <nav class="flex lg:flex-col gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
                 ${NAV_ITEMS.map(item => {
                   const active = state.activeTab === item.id;
-                  return `<button type="button" data-tab="${item.id}" class="nav-tab shrink-0 flex items-center justify-between px-3 py-2 rounded-md text-xs font-medium transition border ${active ? 'bg-[#171B24] border-[#2E3646] text-white' : 'border-transparent text-slate-400 hover:bg-[#13161D] hover:text-slate-200'}"><span class="flex items-center gap-2.5"><span class="${active ? 'text-sky-400' : 'text-slate-500'}">${item.icon}</span><span>${item.label}</span></span>${item.badge || ''}</button>`;
+                  return `<button type="button" data-tab="${item.id}" class="nav-tab shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition border ${active ? 'bg-sky-50 border-sky-300 text-sky-900' : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900'}"><span class="flex items-center gap-2.5"><span class="${active ? 'text-sky-600' : 'text-slate-400'}">${item.icon}</span><span>${item.label}</span></span>${item.badge || ''}</button>`;
                 }).join('')}
               </nav>
             </div>
-            <div class="hidden lg:block pt-4 border-t border-[#222630] space-y-2.5 text-xs">
+            <div class="hidden lg:block pt-4 border-t border-slate-200 space-y-3 text-sm">
               <div class="px-1 space-y-0.5 text-slate-500 mono">
-                <div class="text-slate-200 font-medium">${escapeHtml(state.username)}</div>
-                <div class="text-[11px]">TTL ${minsLeft}M</div>
+                <div class="text-slate-900 font-semibold">${escapeHtml(state.username)}</div>
+                <div class="text-xs">有效時間 ${minsLeft} 分鐘</div>
               </div>
-              <div class="grid grid-cols-2 gap-1.5">
-                <button id="refreshAllBtn" type="button" class="btn-ghost py-1.5 rounded-md font-medium">重新整理</button>
-                <button id="logoutBtn" type="button" class="btn-ghost py-1.5 rounded-md font-medium text-red-400">登出</button>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="refreshAllBtn" type="button" class="btn-ghost py-2.5 rounded-lg font-medium">重新整理</button>
+                <button id="logoutBtn" type="button" class="btn-ghost py-2.5 rounded-lg font-medium text-red-600">登出</button>
               </div>
             </div>
           </aside>
 
-          <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
-            ${state.loading && !d ? `<div class="py-24 flex flex-col items-center gap-3 text-slate-500 text-xs mono"><div class="spinner"></div><div>LOADING DATA</div></div>` : renderActiveTab(d)}
+          <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-5 pb-16">
+            ${state.loading && !d ? `<div class="py-24 flex flex-col items-center gap-3 text-slate-500 text-sm mono"><div class="spinner"></div><div>載入資料中...</div></div>` : renderActiveTab(d)}
           </main>
         </div>
       `;
@@ -368,9 +392,9 @@
     }
 
     function statusTag(payStatus) {
-      if (payStatus === '已確認付款') return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>已收款</span>`;
-      if (payStatus === '待核對') return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-amber-400"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>待核對</span>`;
-      return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-red-400"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>未付款</span>`;
+      if (payStatus === '已確認付款') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>已收款</span>`;
+      if (payStatus === '待核對') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-300"><span class="w-2 h-2 rounded-full bg-amber-500"></span>待核對</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-red-50 text-red-700 border border-red-200"><span class="w-2 h-2 rounded-full bg-red-600"></span>未付款</span>`;
     }
 
     // =========================================================================
@@ -397,14 +421,14 @@
         const st = dayStats[iso];
         const isSel = iso === state.selectedDate, isToday = iso === todayIso;
         cells.push(`
-          <button type="button" data-cal="${iso}" class="admin-cal-day min-h-[64px] p-2 rounded-md text-left flex flex-col justify-between transition border ${isSel ? 'bg-[#18202C] border-sky-400 text-white' : 'bg-[#0C0E12] border-[#1F2430] hover:border-[#343C4F] text-slate-300'}">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold mono ${!isSel && isToday ? 'text-sky-400' : ''}">${day}</span>
-              ${isToday ? '<span class="text-[9px] mono text-sky-400">NOW</span>' : ''}
+          <button type="button" data-cal="${iso}" class="admin-cal-day min-h-[68px] sm:min-h-[76px] p-1.5 sm:p-2 rounded-lg text-left flex flex-col justify-between transition border ${isSel ? 'bg-sky-50 border-sky-500 text-slate-900 ring-1 ring-sky-500' : 'bg-white border-slate-200 hover:border-slate-400 text-slate-800'}">
+            <div class="flex items-center justify-between gap-0.5">
+              <span class="text-sm sm:text-base font-bold mono ${isToday ? 'text-sky-700' : ''}">${day}</span>
+              ${isToday ? '<span class="w-2 h-2 rounded-full bg-sky-600"></span>' : ''}
             </div>
-            <div class="space-y-0.5 text-[10px] mono">
-              ${st && st.avail > 0 ? `<div class="text-sky-400">${st.avail} OPEN</div>` : ''}
-              ${st && st.booked > 0 ? `<div class="text-emerald-400">${st.booked} BOOKED</div>` : ''}
+            <div class="space-y-0.5 text-[11px] sm:text-xs font-bold leading-tight">
+              ${st && st.avail > 0 ? `<div class="text-sky-700">${st.avail}空</div>` : ''}
+              ${st && st.booked > 0 ? `<div class="text-emerald-700">${st.booked}滿</div>` : ''}
             </div>
           </button>
         `);
@@ -413,64 +437,64 @@
       const selSlots = pList.filter(c => c.date === state.selectedDate);
 
       return `
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-3 sm:flex sm:items-end sm:justify-between sm:space-y-0">
           <div>
-            <div class="text-[11px] mono text-sky-400 tracking-wider">01 / PRIVATE SCHEDULE</div>
-            <h2 class="text-lg font-bold tracking-tight mt-0.5">1對1 行事曆</h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">01 / PRIVATE SCHEDULE</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">1對1 行事曆</h2>
           </div>
-          <div class="flex flex-wrap gap-2 text-xs">
-            <button type="button" id="openBatchModalBtn" class="btn-primary px-4 py-2 rounded-md font-semibold">批次新增時段</button>
-            <button type="button" id="clone1on1WeekBtn" class="btn-ghost px-3.5 py-2 rounded-md font-medium">複製上週到下週</button>
-            <button type="button" id="addSingle1on1Btn" class="btn-ghost px-3.5 py-2 rounded-md font-medium">新增單一時段</button>
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 text-sm">
+            <button type="button" id="openBatchModalBtn" class="col-span-2 btn-signal px-4 py-3 sm:py-2.5 rounded-lg text-base sm:text-sm font-semibold">批次新增時段</button>
+            <button type="button" id="clone1on1WeekBtn" class="btn-ghost px-3.5 py-2.5 rounded-lg font-semibold">複製上週</button>
+            <button type="button" id="addSingle1on1Btn" class="btn-ghost px-3.5 py-2.5 rounded-lg font-semibold">單筆新增</button>
           </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <section class="lg:col-span-7 panel rounded-lg p-4 sm:p-5 space-y-3">
+          <section class="lg:col-span-7 panel rounded-xl p-4 sm:p-5 space-y-3.5">
             <div class="flex items-center justify-between">
-              <div class="text-sm font-semibold mono tracking-wider">${state.calYear} / ${String(state.calMonth + 1).padStart(2, '0')}</div>
-              <div class="flex gap-1">
-                <button type="button" id="adminPrevMonth" class="btn-ghost px-2.5 py-1 rounded-md text-xs">上個月</button>
-                <button type="button" id="adminNextMonth" class="btn-ghost px-2.5 py-1 rounded-md text-xs">下個月</button>
+              <div class="text-lg font-bold mono text-slate-900">${state.calYear} / ${String(state.calMonth + 1).padStart(2, '0')}</div>
+              <div class="flex gap-2">
+                <button type="button" id="adminPrevMonth" class="btn-ghost px-3.5 py-2 rounded-lg text-sm font-semibold">上個月</button>
+                <button type="button" id="adminNextMonth" class="btn-ghost px-3.5 py-2 rounded-lg text-sm font-semibold">下個月</button>
               </div>
             </div>
-            <div class="grid grid-cols-7 text-center text-[11px] text-slate-500">
-              ${WEEKDAYS.map(w => `<div class="py-1">週${w}</div>`).join('')}
+            <div class="grid grid-cols-7 text-center text-sm font-semibold text-slate-500">
+              ${WEEKDAYS.map(w => `<div class="py-1">${w}</div>`).join('')}
             </div>
-            <div class="grid grid-cols-7 gap-1.5">${cells.join('')}</div>
+            <div class="grid grid-cols-7 gap-1 sm:gap-1.5">${cells.join('')}</div>
           </section>
 
-          <section class="lg:col-span-5 panel rounded-lg p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between pb-3 border-b border-[#222630]">
+          <section class="lg:col-span-5 panel rounded-xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
-                <h3 class="text-sm font-semibold mono">${escapeHtml(state.selectedDate)}</h3>
-                <p class="text-xs text-slate-400 mono">${selSlots.length} SLOTS</p>
+                <h3 class="text-lg font-bold mono text-slate-900">${escapeHtml(state.selectedDate)}</h3>
+                <p class="text-sm text-slate-500">當日共 ${selSlots.length} 個時段</p>
               </div>
-              <button type="button" id="quickAddDay1on1" class="btn-ghost px-2.5 py-1.5 rounded-md text-xs font-medium">當日加開</button>
+              <button type="button" id="quickAddDay1on1" class="btn-ghost px-3.5 py-2 rounded-lg text-sm font-semibold">當日加開</button>
             </div>
 
             ${selSlots.length === 0 ? `
-              <div class="py-10 text-center space-y-2.5 text-xs text-slate-500">
+              <div class="py-10 text-center space-y-3 text-base text-slate-500">
                 <div>此日期尚未開放 1對1 時段</div>
-                <button type="button" id="emptyBatchBtn" class="btn-primary px-4 py-2 rounded-md font-semibold">批次新增時段</button>
+                <button type="button" id="emptyBatchBtn" class="btn-signal px-5 py-3 rounded-lg text-base font-semibold">批次新增時段</button>
               </div>
             ` : `
-              <div class="divide-y divide-[#222630] max-h-[500px] overflow-y-auto">
+              <div class="divide-y divide-slate-200 lg:max-h-[540px] lg:overflow-y-auto">
                 ${selSlots.map(c => {
                   const isFull = c.booked >= c.capacity, isClosed = c.status !== '開放';
                   const names = (c.bookedNames || []).join('、');
                   return `
-                    <div class="py-3 space-y-1.5 ${isClosed ? 'opacity-45' : ''}">
+                    <div class="py-4 space-y-2.5 ${isClosed ? 'opacity-50' : ''}">
                       <div class="flex items-center justify-between gap-2">
-                        <span class="text-sm font-semibold mono">${escapeHtml(c.time)}</span>
-                        <span class="text-[11px] mono font-medium ${isClosed ? 'text-slate-500' : (isFull ? 'text-emerald-400' : 'text-sky-400')}">${isClosed ? 'CLOSED' : (isFull ? 'BOOKED' : 'OPEN')}</span>
+                        <span class="text-lg font-bold mono text-slate-900">${escapeHtml(c.time)}</span>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isClosed ? 'bg-slate-100 text-slate-600' : (isFull ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sky-50 text-sky-700 border border-sky-200')}">${isClosed ? '已關閉' : (isFull ? '已預約' : '可預約')}</span>
                       </div>
-                      <div class="text-xs text-slate-400">${escapeHtml(c.title)} · ${escapeHtml(c.coach)}</div>
-                      ${names ? `<div class="text-xs font-medium text-slate-100">學員：${escapeHtml(names)}</div>` : ''}
-                      <div class="flex justify-end gap-1.5 pt-1 text-[11px]">
-                        <button type="button" data-toggle-slot="${escapeHtml(c.id)}" class="toggle-slot-btn btn-ghost px-2.5 py-1 rounded-md">${isClosed ? '開放' : '關閉'}</button>
-                        <button type="button" data-edit-class="${escapeHtml(c.id)}" class="edit-class-btn btn-ghost px-2.5 py-1 rounded-md">編輯</button>
-                        ${c.booked === 0 ? `<button type="button" data-del-class="${escapeHtml(c.id)}" class="del-class-btn btn-ghost px-2.5 py-1 rounded-md text-red-400">刪除</button>` : ''}
+                      <div class="text-sm text-slate-600">${escapeHtml(c.title)} · ${escapeHtml(c.coach)}</div>
+                      ${names ? `<div class="text-base font-semibold text-slate-900 bg-sky-50 border border-sky-200 px-3 py-2 rounded-lg">預約學員：${escapeHtml(names)}</div>` : ''}
+                      <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" data-toggle-slot="${escapeHtml(c.id)}" class="toggle-slot-btn btn-ghost flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-semibold">${isClosed ? '重新開放' : '關閉時段'}</button>
+                        <button type="button" data-edit-class="${escapeHtml(c.id)}" class="edit-class-btn btn-ghost flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-sm font-semibold">編輯</button>
+                        ${c.booked === 0 ? `<button type="button" data-del-class="${escapeHtml(c.id)}" class="del-class-btn btn-ghost px-3.5 py-2 rounded-lg text-sm font-semibold text-red-600">刪除</button>` : ''}
                       </div>
                     </div>
                   `;
@@ -483,49 +507,78 @@
     }
 
     // =========================================================================
-    // 4. 團體課程
+    // 4. 團體課程（手機版卡片 + 電腦版表格）
     // =========================================================================
     function renderGroupClassesTab(d) {
       const gList = d.classes.filter(c => getClassType(c) === '團課').slice().reverse();
       return `
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-3 sm:flex sm:items-end sm:justify-between sm:space-y-0">
           <div>
-            <div class="text-[11px] mono text-sky-400 tracking-wider">02 / GROUP CLASSES</div>
-            <h2 class="text-lg font-bold tracking-tight mt-0.5">團體課程</h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">02 / GROUP CLASSES</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">團體課程</h2>
           </div>
-          <div class="flex flex-wrap gap-2 text-xs">
-            <button type="button" id="cloneGroupWeekBtn" class="btn-ghost px-3.5 py-2 rounded-md font-medium">複製上週團課到下週</button>
-            <button type="button" id="addGroupClassBtn" class="btn-primary px-4 py-2 rounded-md font-semibold">新增團體課程</button>
+          <div class="grid grid-cols-2 sm:flex gap-2 text-sm">
+            <button type="button" id="cloneGroupWeekBtn" class="btn-ghost px-4 py-3 sm:py-2.5 rounded-lg font-semibold">複製上週團課</button>
+            <button type="button" id="addGroupClassBtn" class="btn-signal px-4 py-3 sm:py-2.5 rounded-lg font-semibold">新增團體課程</button>
           </div>
         </div>
 
-        <div class="panel rounded-lg overflow-hidden">
+        <!-- Mobile Cards -->
+        <div class="space-y-3 md:hidden">
+          ${gList.length === 0 ? `<div class="panel rounded-xl p-8 text-center text-base text-slate-500">尚無團體課程</div>` : gList.map(c => {
+            const isClosed = c.status !== '開放';
+            return `
+              <div class="panel rounded-xl p-4 space-y-3 ${isClosed ? 'opacity-55' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-bold mono text-sky-700">${escapeHtml(c.date)} · ${escapeHtml(c.time)}</div>
+                    <div class="text-lg font-bold text-slate-900 mt-0.5">${escapeHtml(c.title)}</div>
+                    <div class="text-sm text-slate-500 mt-0.5">${escapeHtml(c.coach)} · 強度 ${c.intensity}/5${c.tag ? ' · ' + escapeHtml(c.tag) : ''}</div>
+                  </div>
+                  <span class="shrink-0 px-2.5 py-1 rounded-full text-xs font-bold ${!isClosed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">${!isClosed ? '開放中' : '已關閉'}</span>
+                </div>
+                <div class="flex items-center justify-between text-sm bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+                  <span class="text-slate-600">報名人數</span>
+                  <span class="font-bold mono text-base text-slate-900">${c.booked} / ${c.capacity} 人</span>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" data-toggle-slot="${escapeHtml(c.id)}" class="toggle-slot-btn btn-ghost flex-1 py-2.5 rounded-lg text-sm font-semibold">${isClosed ? '開放' : '關閉'}</button>
+                  <button type="button" data-edit-class="${escapeHtml(c.id)}" class="edit-class-btn btn-ghost flex-1 py-2.5 rounded-lg text-sm font-semibold">編輯</button>
+                  ${c.booked === 0 ? `<button type="button" data-del-class="${escapeHtml(c.id)}" class="del-class-btn btn-ghost px-4 py-2.5 rounded-lg text-sm font-semibold text-red-600">刪除</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block panel rounded-xl overflow-hidden">
           <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="bg-[#0C0E12] text-slate-400 border-b border-[#222630]">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
-                  <th class="p-3.5 font-medium">日期與時段</th>
-                  <th class="p-3.5 font-medium">課程名稱</th>
-                  <th class="p-3.5 font-medium">教練 / 強度</th>
-                  <th class="p-3.5 font-medium">人數</th>
-                  <th class="p-3.5 font-medium">狀態</th>
-                  <th class="p-3.5 font-medium text-right">操作</th>
+                  <th class="p-4 font-semibold">日期與時段</th>
+                  <th class="p-4 font-semibold">課程名稱</th>
+                  <th class="p-4 font-semibold">教練 / 強度</th>
+                  <th class="p-4 font-semibold">人數</th>
+                  <th class="p-4 font-semibold">狀態</th>
+                  <th class="p-4 font-semibold text-right">操作</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-[#1E222C]">
+              <tbody class="divide-y divide-slate-200">
                 ${gList.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">尚無團體課程</td></tr>` : gList.map(c => {
                   const isClosed = c.status !== '開放';
                   return `
-                    <tr class="hover:bg-[#14171F] ${isClosed ? 'opacity-45' : ''}">
-                      <td class="p-3.5 whitespace-nowrap mono"><div class="font-semibold text-slate-100">${escapeHtml(c.date)}</div><div class="text-sky-400">${escapeHtml(c.time)}</div></td>
-                      <td class="p-3.5"><div class="font-semibold text-sm">${escapeHtml(c.title)}</div><div class="text-slate-500 mono">${escapeHtml(c.id)}${c.tag ? ' · ' + escapeHtml(c.tag) : ''}</div></td>
-                      <td class="p-3.5 whitespace-nowrap"><div>${escapeHtml(c.coach)}</div><div class="text-slate-500 mono">LV.${c.intensity}/5</div></td>
-                      <td class="p-3.5 mono font-medium">${String(c.booked).padStart(2, '0')} / ${String(c.capacity).padStart(2, '0')}</td>
-                      <td class="p-3.5"><span class="mono text-[11px] ${!isClosed ? 'text-emerald-400' : 'text-slate-500'}">${!isClosed ? 'OPEN' : 'CLOSED'}</span></td>
-                      <td class="p-3.5 text-right whitespace-nowrap space-x-1">
-                        <button type="button" data-toggle-slot="${escapeHtml(c.id)}" class="toggle-slot-btn btn-ghost px-2.5 py-1 rounded-md">${isClosed ? '開放' : '關閉'}</button>
-                        <button type="button" data-edit-class="${escapeHtml(c.id)}" class="edit-class-btn btn-ghost px-2.5 py-1 rounded-md">編輯</button>
-                        ${c.booked === 0 ? `<button type="button" data-del-class="${escapeHtml(c.id)}" class="del-class-btn btn-ghost px-2.5 py-1 rounded-md text-red-400">刪除</button>` : ''}
+                    <tr class="hover:bg-slate-50 ${isClosed ? 'opacity-50' : ''}">
+                      <td class="p-4 whitespace-nowrap mono"><div class="font-bold text-slate-900">${escapeHtml(c.date)}</div><div class="text-sky-700 font-semibold">${escapeHtml(c.time)}</div></td>
+                      <td class="p-4"><div class="font-bold text-base text-slate-900">${escapeHtml(c.title)}</div><div class="text-slate-500 mono text-xs">${escapeHtml(c.id)}${c.tag ? ' · ' + escapeHtml(c.tag) : ''}</div></td>
+                      <td class="p-4 whitespace-nowrap"><div class="font-medium text-slate-800">${escapeHtml(c.coach)}</div><div class="text-slate-500 mono text-xs">LV.${c.intensity}/5</div></td>
+                      <td class="p-4 mono font-bold text-base text-slate-900">${c.booked} / ${c.capacity}</td>
+                      <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${!isClosed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}">${!isClosed ? '開放中' : '已關閉'}</span></td>
+                      <td class="p-4 text-right whitespace-nowrap space-x-1.5">
+                        <button type="button" data-toggle-slot="${escapeHtml(c.id)}" class="toggle-slot-btn btn-ghost px-3 py-1.5 rounded-lg font-medium">${isClosed ? '開放' : '關閉'}</button>
+                        <button type="button" data-edit-class="${escapeHtml(c.id)}" class="edit-class-btn btn-ghost px-3 py-1.5 rounded-lg font-medium">編輯</button>
+                        ${c.booked === 0 ? `<button type="button" data-del-class="${escapeHtml(c.id)}" class="del-class-btn btn-ghost px-3 py-1.5 rounded-lg font-medium text-red-600">刪除</button>` : ''}
                       </td>
                     </tr>
                   `;
@@ -538,7 +591,7 @@
     }
 
     // =========================================================================
-    // 5. 名單與核帳
+    // 5. 名單與核帳（手機版大字卡片 + 電腦版表格）
     // =========================================================================
     function getBookingType(b, d) {
       const c = (d.classes || []).find(x => x.id === b.classId);
@@ -563,61 +616,97 @@
       return `
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div class="text-[11px] mono text-sky-400 tracking-wider">03 / BOOKINGS & PAYMENTS</div>
-            <h2 class="text-lg font-bold tracking-tight mt-0.5">名單與核帳 <span class="text-xs font-normal text-slate-500 mono ml-1">(${list.length})</span></h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">03 / BOOKINGS & PAYMENTS</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">名單與核帳 <span class="text-base font-semibold text-slate-500 mono ml-1">(${list.length})</span></h2>
           </div>
-          <button type="button" id="exportCsvBtn" class="btn-ghost px-3.5 py-2 rounded-md text-xs font-medium">匯出 CSV</button>
+          <button type="button" id="exportCsvBtn" class="btn-ghost px-4 py-2.5 rounded-lg text-sm font-semibold">匯出 CSV</button>
         </div>
 
-        <div class="panel rounded-lg p-4 space-y-3">
-          <div class="flex flex-wrap gap-1.5 text-xs font-medium">
+        <div class="panel rounded-xl p-4 space-y-3.5">
+          <div class="grid grid-cols-3 sm:flex sm:flex-wrap gap-2 text-sm font-semibold">
             ${['ALL', '1對1', '團課'].map(tKey => {
               const on = state.filterType === tKey;
               const lbl = tKey === 'ALL' ? '全部' : (tKey === '1對1' ? '1對1 私教' : '團體課程');
-              return `<button type="button" data-bktype="${tKey}" class="bktype-btn px-3 py-1.5 rounded-md border transition ${on ? 'bg-[#18202C] border-sky-400 text-sky-300' : 'bg-[#0C0E12] border-[#262B36] text-slate-400 hover:text-slate-200'}">${lbl}</button>`;
+              return `<button type="button" data-bktype="${tKey}" class="bktype-btn px-3.5 py-2.5 rounded-lg border transition ${on ? 'bg-sky-50 border-sky-500 text-sky-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${lbl}</button>`;
             }).join('')}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <input id="bkSearch" type="text" value="${escapeHtml(state.filterQuery)}" placeholder="搜尋姓名、手機、後五碼、單號" class="inp px-3 py-2 rounded-md" />
-            <select id="bkPayFilter" class="inp px-3 py-2 rounded-md">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <input id="bkSearch" type="text" value="${escapeHtml(state.filterQuery)}" placeholder="搜尋姓名、手機、後五碼、單號" class="inp px-3.5 py-3 rounded-lg" />
+            <select id="bkPayFilter" class="inp px-3.5 py-3 rounded-lg">
               <option value="ALL" ${state.filterPay === 'ALL' ? 'selected' : ''}>付款狀態：全部</option>
               <option value="待核對" ${state.filterPay === '待核對' ? 'selected' : ''}>待核對</option>
               <option value="未付款" ${state.filterPay === '未付款' ? 'selected' : ''}>未付款</option>
               <option value="已確認付款" ${state.filterPay === '已確認付款' ? 'selected' : ''}>已收款</option>
             </select>
-            <select id="bkStatusFilter" class="inp px-3 py-2 rounded-md">
+            <select id="bkStatusFilter" class="inp px-3.5 py-3 rounded-lg">
               <option value="ACTIVE" ${state.filterStatus === 'ACTIVE' ? 'selected' : ''}>僅顯示有效預約</option>
               <option value="ALL" ${state.filterStatus === 'ALL' ? 'selected' : ''}>包含已取消</option>
               <option value="CANCELLED" ${state.filterStatus === 'CANCELLED' ? 'selected' : ''}>僅顯示已取消</option>
             </select>
           </div>
-          <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer">
-            <input id="pushConfirmChk" type="checkbox" ${state.sendPushOnConfirm ? 'checked' : ''} class="w-3.5 h-3.5" />
-            確認收款時推播通知學員（不勾選則 0 推播額度）
+          <label class="flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer pt-1">
+            <input id="pushConfirmChk" type="checkbox" ${state.sendPushOnConfirm ? 'checked' : ''} class="w-5 h-5 accent-sky-600" />
+            <span>確認收款時推播通知學員（不勾選則 0 推播額度）</span>
           </label>
         </div>
 
-        <div class="panel rounded-lg overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs text-left">
-          <thead class="bg-[#0C0E12] text-slate-400 border-b border-[#222630]">
-            <tr><th class="p-3.5 font-medium">學員</th><th class="p-3.5 font-medium">課程與時段</th><th class="p-3.5 font-medium">表單回覆</th><th class="p-3.5 font-medium">付款</th><th class="p-3.5 font-medium">報到</th><th class="p-3.5 font-medium text-right">操作</th></tr>
+        <!-- Mobile Cards -->
+        <div class="space-y-3 md:hidden">
+          ${list.length === 0 ? `<div class="panel rounded-xl p-8 text-center text-base text-slate-500">查無符合條件的預約</div>` : list.map(b => {
+            const bType = getBookingType(b, d), isCancelled = b.status === '已取消';
+            return `
+              <div class="panel rounded-xl p-4 space-y-3 ${isCancelled ? 'opacity-50' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded text-xs font-bold mono ${bType === '1對1' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-700'}">${bType}</span>
+                      <span class="text-lg font-bold text-slate-900">${escapeHtml(b.studentName)}</span>
+                    </div>
+                    <div class="text-sm text-slate-600 mono mt-1">${escapeHtml(b.phone || b.lineName)}</div>
+                  </div>
+                  ${statusTag(b.paymentStatus)}
+                </div>
+                <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-sm">
+                  <div class="font-bold text-slate-900">${escapeHtml(b.title)}</div>
+                  <div class="text-sky-700 font-semibold mono">${escapeHtml(b.dateTime)}</div>
+                  <div class="text-xs text-slate-500 mono">${escapeHtml(b.bookingId)} · ${escapeHtml(b.status)}</div>
+                  ${b.summary ? `<div class="text-slate-600 pt-1.5 border-t border-slate-200 mt-1.5">${escapeHtml(b.summary)}</div>` : ''}
+                </div>
+                ${b.paymentInfo ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm font-semibold text-amber-900 mono">${escapeHtml(b.paymentInfo)}</div>` : ''}
+                ${!isCancelled ? `
+                  <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" data-checkin="${escapeHtml(b.bookingId)}" class="checkin-btn flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold border ${b.checkIn === '已報到' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-slate-300 text-slate-700'}">${b.checkIn === '已報到' ? '已報到' : '點名報到'}</button>
+                    ${b.paymentStatus !== '已確認付款' ? `<button type="button" data-confirm-pay="${escapeHtml(b.bookingId)}" class="bk-confirm-btn btn-signal flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold">確認收款</button>` : ''}
+                    <button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost py-2.5 px-3.5 rounded-lg text-sm font-semibold text-red-600">代取消</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block panel rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr><th class="p-4 font-semibold">學員</th><th class="p-4 font-semibold">課程與時段</th><th class="p-4 font-semibold">表單回覆</th><th class="p-4 font-semibold">付款</th><th class="p-4 font-semibold">報到</th><th class="p-4 font-semibold text-right">操作</th></tr>
           </thead>
-          <tbody class="divide-y divide-[#1E222C]">
+          <tbody class="divide-y divide-slate-200">
             ${list.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">查無資料</td></tr>` : list.map(b => {
               const bType = getBookingType(b, d), isCancelled = b.status === '已取消';
               return `
-                <tr class="${isCancelled ? 'opacity-40' : 'hover:bg-[#14171F]'}">
-                  <td class="p-3.5 whitespace-nowrap">
-                    <div class="text-[10px] mono text-sky-400">${bType === '1對1' ? '1:1' : 'GROUP'}</div>
-                    <div class="font-semibold text-sm">${escapeHtml(b.studentName)}</div>
-                    <div class="text-slate-400 mono">${escapeHtml(b.phone || b.lineName)}</div>
+                <tr class="${isCancelled ? 'opacity-45' : 'hover:bg-slate-50'}">
+                  <td class="p-4 whitespace-nowrap">
+                    <div class="text-xs mono font-bold text-sky-700">${bType === '1對1' ? '1對1' : '團體課'}</div>
+                    <div class="font-bold text-base text-slate-900">${escapeHtml(b.studentName)}</div>
+                    <div class="text-slate-600 mono text-xs">${escapeHtml(b.phone || b.lineName)}</div>
                   </td>
-                  <td class="p-3.5 whitespace-nowrap"><div class="font-medium">${escapeHtml(b.title)}</div><div class="text-slate-300 mono">${escapeHtml(b.dateTime)}</div><div class="text-[11px] text-slate-500 mono">${escapeHtml(b.bookingId)}</div></td>
-                  <td class="p-3.5 max-w-[220px] text-slate-400">${escapeHtml(b.summary || '—')}</td>
-                  <td class="p-3.5">${statusTag(b.paymentStatus)}${b.paymentInfo ? `<div class="text-[11px] text-slate-300 mono mt-1 max-w-[200px]">${escapeHtml(b.paymentInfo)}</div>` : ''}</td>
-                  <td class="p-3.5 whitespace-nowrap">${!isCancelled ? `<button type="button" data-checkin="${escapeHtml(b.bookingId)}" class="checkin-btn px-2.5 py-1 rounded-md font-medium border ${b.checkIn === '已報到' ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-[#14171D] border-[#262B36] text-slate-400'}">${b.checkIn === '已報到' ? '已報到' : '未報到'}</button>` : '—'}</td>
-                  <td class="p-3.5 text-right whitespace-nowrap space-x-1">
-                    ${!isCancelled && b.paymentStatus !== '已確認付款' ? `<button type="button" data-confirm-pay="${escapeHtml(b.bookingId)}" class="bk-confirm-btn btn-primary px-2.5 py-1 rounded-md font-semibold">確認收款</button>` : ''}
-                    ${!isCancelled ? `<button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost px-2.5 py-1 rounded-md text-red-400">代取消</button>` : ''}
+                  <td class="p-4 whitespace-nowrap"><div class="font-semibold text-slate-900">${escapeHtml(b.title)}</div><div class="text-sky-700 font-medium mono">${escapeHtml(b.dateTime)}</div><div class="text-xs text-slate-500 mono">${escapeHtml(b.bookingId)}</div></td>
+                  <td class="p-4 max-w-[240px] text-slate-600">${escapeHtml(b.summary || '—')}</td>
+                  <td class="p-4">${statusTag(b.paymentStatus)}${b.paymentInfo ? `<div class="text-xs text-slate-700 mono mt-1.5 max-w-[220px]">${escapeHtml(b.paymentInfo)}</div>` : ''}</td>
+                  <td class="p-4 whitespace-nowrap">${!isCancelled ? `<button type="button" data-checkin="${escapeHtml(b.bookingId)}" class="checkin-btn px-3 py-1.5 rounded-lg font-semibold border ${b.checkIn === '已報到' ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-300 text-slate-700'}">${b.checkIn === '已報到' ? '已報到' : '未報到'}</button>` : '—'}</td>
+                  <td class="p-4 text-right whitespace-nowrap space-x-1.5">
+                    ${!isCancelled && b.paymentStatus !== '已確認付款' ? `<button type="button" data-confirm-pay="${escapeHtml(b.bookingId)}" class="bk-confirm-btn btn-signal px-3.5 py-1.5 rounded-lg font-semibold">確認收款</button>` : ''}
+                    ${!isCancelled ? `<button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost px-3 py-1.5 rounded-lg text-red-600 font-medium">代取消</button>` : ''}
                   </td>
                 </tr>
               `;
@@ -628,7 +717,7 @@
     }
 
     // =========================================================================
-    // 6. 營運總覽、學員名單（已完全移除堂數調整！）、表單設定、帳密與紀錄
+    // 6. 營運總覽、學員名單（無堂數調整）、表單設定、帳密與紀錄
     // =========================================================================
     function renderDashboardTab(d) {
       const todayIso = formatIsoDate(new Date());
@@ -639,63 +728,83 @@
       return `
         <div class="flex items-end justify-between">
           <div>
-            <div class="text-[11px] mono text-sky-400 tracking-wider">04 / OVERVIEW</div>
-            <h2 class="text-lg font-bold tracking-tight mt-0.5">營運總覽</h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">04 / OVERVIEW</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">營運總覽</h2>
           </div>
-          <button type="button" id="dashRefreshBtn" class="btn-ghost px-3 py-1.5 rounded-md text-xs font-medium">重新整理</button>
+          <button type="button" id="dashRefreshBtn" class="btn-ghost px-4 py-2.5 rounded-lg text-sm font-semibold">重新整理</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          ${statCard('1對1 空檔', pOpen, 'text-sky-400')}
-          ${statCard('開放團體課', gOpen, 'text-slate-100')}
-          ${statCard('有效預約', s.activeBookings, 'text-slate-100')}
-          ${statCard('待核對付款', s.pendingReview, 'text-amber-400')}
-          ${statCard('已確認收款', s.paidCount, 'text-emerald-400')}
-          ${statCard('學員人數', s.totalMembers, 'text-slate-100')}
+          ${statCard('1對1 空檔', pOpen, 'text-sky-700')}
+          ${statCard('開放團體課', gOpen, 'text-slate-900')}
+          ${statCard('有效預約', s.activeBookings, 'text-slate-900')}
+          ${statCard('待核對付款', s.pendingReview, 'text-amber-600')}
+          ${statCard('已確認收款', s.paidCount, 'text-emerald-700')}
+          ${statCard('學員人數', s.totalMembers, 'text-slate-900')}
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <section class="panel rounded-lg p-5 space-y-3">
-            <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">待核對付款</h3><button type="button" data-jump="bookings" class="jump-btn text-xs text-sky-400 hover:underline">查看全部</button></div>
-            ${pending.length === 0 ? `<div class="py-8 text-center text-xs text-slate-500">目前無待核對款項</div>` : `
-              <div class="divide-y divide-[#222630]">${pending.slice(0, 6).map(b => `
-                <div class="py-3 flex items-center justify-between gap-3">
-                  <div class="min-w-0"><div class="text-xs font-semibold">${escapeHtml(b.studentName)}</div><div class="text-xs text-slate-400 truncate mono">${escapeHtml(b.dateTime)} · ${escapeHtml(b.title)}</div><div class="text-xs text-amber-400 mono mt-0.5">${escapeHtml(b.paymentInfo)}</div></div>
-                  <button type="button" data-quick-confirm="${escapeHtml(b.bookingId)}" class="quick-confirm-btn btn-primary shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold">確認收款</button>
+          <section class="panel rounded-xl p-5 space-y-3">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-900">待核對付款</h3><button type="button" data-jump="bookings" class="jump-btn text-sm font-semibold text-sky-700 hover:underline">查看全部</button></div>
+            ${pending.length === 0 ? `<div class="py-8 text-center text-base text-slate-500">目前無待核對款項</div>` : `
+              <div class="divide-y divide-slate-200">${pending.slice(0, 6).map(b => `
+                <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-base font-bold text-slate-900">${escapeHtml(b.studentName)}</div>
+                    <div class="text-sm text-slate-600 truncate mono">${escapeHtml(b.dateTime)} · ${escapeHtml(b.title)}</div>
+                    <div class="text-sm text-amber-800 font-semibold mono mt-0.5">${escapeHtml(b.paymentInfo)}</div>
+                  </div>
+                  <button type="button" data-quick-confirm="${escapeHtml(b.bookingId)}" class="quick-confirm-btn btn-signal shrink-0 px-4 py-2.5 rounded-lg text-sm font-semibold">確認收款</button>
                 </div>`).join('')}</div>
             `}
           </section>
-          <section class="panel rounded-lg p-5 space-y-3">
-            <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">近期操作紀錄</h3><button type="button" data-jump="security" class="jump-btn text-xs text-sky-400 hover:underline">完整紀錄</button></div>
-            <div class="divide-y divide-[#222630] text-xs">
-              ${(d.auditLogs || []).slice(0, 6).map(log => `<div class="py-2.5 flex items-start justify-between gap-2"><div class="min-w-0"><span class="mono font-medium ${log.event.includes('FAIL') || log.event.includes('LOCK') ? 'text-red-400' : 'text-sky-400'}">${escapeHtml(log.event)}</span><span class="ml-2 text-slate-400">${escapeHtml(log.detail)}</span></div><span class="shrink-0 text-[11px] text-slate-500 mono">${escapeHtml(log.time.slice(5, 16))}</span></div>`).join('')}
+          <section class="panel rounded-xl p-5 space-y-3">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-900">近期操作紀錄</h3><button type="button" data-jump="security" class="jump-btn text-sm font-semibold text-sky-700 hover:underline">完整紀錄</button></div>
+            <div class="divide-y divide-slate-200 text-sm">
+              ${(d.auditLogs || []).slice(0, 6).map(log => `<div class="py-3 flex items-start justify-between gap-2"><div class="min-w-0"><span class="mono font-bold ${log.event.includes('FAIL') || log.event.includes('LOCK') ? 'text-red-600' : 'text-sky-700'}">${escapeHtml(log.event)}</span><span class="ml-2 text-slate-600">${escapeHtml(log.detail)}</span></div><span class="shrink-0 text-xs text-slate-500 mono">${escapeHtml(log.time.slice(5, 16))}</span></div>`).join('')}
             </div>
           </section>
         </div>
       `;
     }
-    function statCard(label, value, colorCls) { return `<div class="panel rounded-lg p-4"><div class="text-xs text-slate-400">${escapeHtml(label)}</div><div class="text-2xl font-bold mt-1.5 mono ${colorCls || ''}">${String(Number(value || 0)).padStart(2, '0')}</div></div>`; }
+    function statCard(label, value, colorCls) { return `<div class="panel rounded-xl p-4"><div class="text-sm font-medium text-slate-600">${escapeHtml(label)}</div><div class="text-3xl font-bold mt-1.5 mono ${colorCls || ''}">${String(Number(value || 0)).padStart(2, '0')}</div></div>`; }
 
     function renderMembersTab(d) {
       const q = state.memberQuery.trim().toLowerCase();
       const list = d.members.filter(m => !q || (m.name + m.lineName + m.phone).toLowerCase().includes(q));
       return `
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="space-y-3 sm:flex sm:items-end sm:justify-between sm:space-y-0">
           <div>
-            <div class="text-[11px] mono text-sky-400 tracking-wider">05 / MEMBERS</div>
-            <h2 class="text-lg font-bold tracking-tight mt-0.5">學員名單 <span class="text-xs font-normal text-slate-500 mono ml-1">(${list.length})</span></h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">05 / MEMBERS</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">學員名單 <span class="text-base font-semibold text-slate-500 mono ml-1">(${list.length})</span></h2>
           </div>
-          <input id="memberSearch" type="text" value="${escapeHtml(state.memberQuery)}" placeholder="搜尋學員姓名、LINE、電話" class="inp px-3 py-2 text-xs rounded-md w-full sm:w-64" />
+          <input id="memberSearch" type="text" value="${escapeHtml(state.memberQuery)}" placeholder="搜尋學員姓名、LINE、電話" class="inp px-4 py-3 rounded-lg w-full sm:w-72" />
         </div>
-        <div class="panel rounded-lg overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-xs text-left">
-          <thead class="bg-[#0C0E12] text-slate-400 border-b border-[#222630]">
-            <tr><th class="p-3.5 font-medium">真實姓名</th><th class="p-3.5 font-medium">LINE 暱稱</th><th class="p-3.5 font-medium">聯絡電話</th><th class="p-3.5 font-medium">最近預約時間</th></tr>
+
+        <!-- Mobile Cards -->
+        <div class="space-y-2.5 md:hidden">
+          ${list.length === 0 ? `<div class="panel rounded-xl p-8 text-center text-base text-slate-500">尚無學員資料</div>` : list.map(m => `
+            <div class="panel rounded-xl p-4 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-lg font-bold text-slate-900">${escapeHtml(m.name || '未填')}</div>
+                <div class="text-sm text-slate-500">${escapeHtml(m.lineName || '—')}</div>
+              </div>
+              <div class="text-base font-semibold mono text-sky-700">${escapeHtml(m.phone || '—')}</div>
+              <div class="text-xs mono text-slate-500">最近預約：${escapeHtml(m.lastBookingAt || '—')}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block panel rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <tr><th class="p-4 font-semibold">真實姓名</th><th class="p-4 font-semibold">LINE 暱稱</th><th class="p-4 font-semibold">聯絡電話</th><th class="p-4 font-semibold">最近預約時間</th></tr>
           </thead>
-          <tbody class="divide-y divide-[#1E222C]">
+          <tbody class="divide-y divide-slate-200">
             ${list.length === 0 ? `<tr><td colspan="4" class="p-8 text-center text-slate-500">尚無學員資料</td></tr>` : list.map(m => `
-              <tr class="hover:bg-[#14171F]">
-                <td class="p-3.5 font-semibold text-sm">${escapeHtml(m.name || '未填')}</td>
-                <td class="p-3.5 text-slate-300">${escapeHtml(m.lineName || '—')}</td>
-                <td class="p-3.5 mono text-slate-300">${escapeHtml(m.phone || '—')}</td>
-                <td class="p-3.5 mono text-slate-500">${escapeHtml(m.lastBookingAt || '—')}</td>
+              <tr class="hover:bg-slate-50">
+                <td class="p-4 font-bold text-base text-slate-900">${escapeHtml(m.name || '未填')}</td>
+                <td class="p-4 text-slate-700">${escapeHtml(m.lineName || '—')}</td>
+                <td class="p-4 mono font-medium text-slate-800">${escapeHtml(m.phone || '—')}</td>
+                <td class="p-4 mono text-slate-500">${escapeHtml(m.lastBookingAt || '—')}</td>
               </tr>
             `).join('')}
           </tbody>
@@ -707,49 +816,55 @@
       const ds = state.draftSettings || d.settings;
       return `
         <div>
-          <div class="text-[11px] mono text-sky-400 tracking-wider">06 / CONFIGURATION</div>
-          <h2 class="text-lg font-bold tracking-tight mt-0.5">表單與設定</h2>
+          <div class="text-xs mono font-semibold text-sky-700 tracking-wider">06 / CONFIGURATION</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">表單與設定</h2>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <section class="panel rounded-lg p-5 space-y-3.5 text-xs">
-            <h3 class="text-sm font-semibold">系統外觀與收款設定</h3>
-            <div><label class="block text-slate-400 mb-1">系統標題</label><input id="setGymName" type="text" value="${escapeHtml(ds.gymName)}" class="inp w-full px-3 py-2 rounded-md" /></div>
-            <div><label class="block text-slate-400 mb-1">學員端配色</label><select id="setTheme" class="inp w-full px-3 py-2 rounded-md"><option value="dark" ${ds.theme === 'dark' ? 'selected' : ''}>碳黑精密科技（預設）</option><option value="clean" ${ds.theme === 'clean' ? 'selected' : ''}>鈦銀淺灰科技</option><option value="neon" ${ds.theme === 'neon' ? 'selected' : ''}>深空訊號青</option></select></div>
-            <div><label class="block text-slate-400 mb-1">匯款／收款說明</label><textarea id="setPaymentInfo" rows="4" class="inp w-full px-3 py-2 rounded-md">${escapeHtml(ds.paymentInfo)}</textarea></div>
-            <div><label class="block text-slate-400 mb-1">地址與聯絡電話</label><textarea id="setGymInfo" rows="4" class="inp w-full px-3 py-2 rounded-md">${escapeHtml(ds.gymInfo)}</textarea></div>
-            <div><label class="block text-slate-400 mb-1">LINE 管理員 User ID</label><input id="setAdminLineIds" type="text" value="${escapeHtml(ds.adminLineIds || '')}" class="inp w-full px-3 py-2 rounded-md mono" /></div>
-            <div class="flex flex-wrap gap-4 pt-1">
-              <label class="flex items-center gap-2 cursor-pointer text-slate-300"><input id="setAllowWaitlist" type="checkbox" ${ds.allowWaitlist ? 'checked' : ''} class="w-4 h-4" /> 團課額滿開放候補</label>
-              <label class="flex items-center gap-2 cursor-pointer text-slate-300"><input id="setAllowCancel" type="checkbox" ${ds.allowCancel ? 'checked' : ''} class="w-4 h-4" /> 允許學員自行取消</label>
+          <section class="panel rounded-xl p-5 space-y-4 text-sm">
+            <h3 class="text-lg font-bold text-slate-900">系統外觀與收款設定</h3>
+            <div><label class="block text-slate-700 font-semibold mb-1.5">系統標題</label><input id="setGymName" type="text" value="${escapeHtml(ds.gymName)}" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+            <div><label class="block text-slate-700 font-semibold mb-1.5">學員端配色</label><select id="setTheme" class="inp w-full px-3.5 py-3 rounded-lg"><option value="dark" ${ds.theme === 'dark' ? 'selected' : ''}>碳黑精密科技（預設）</option><option value="clean" ${ds.theme === 'clean' ? 'selected' : ''}>鈦銀明亮科技</option><option value="neon" ${ds.theme === 'neon' ? 'selected' : ''}>深空訊號青</option></select></div>
+            <div><label class="block text-slate-700 font-semibold mb-1.5">匯款／收款說明</label><textarea id="setPaymentInfo" rows="4" class="inp w-full px-3.5 py-3 rounded-lg">${escapeHtml(ds.paymentInfo)}</textarea></div>
+            <div><label class="block text-slate-700 font-semibold mb-1.5">地址與聯絡電話</label><textarea id="setGymInfo" rows="4" class="inp w-full px-3.5 py-3 rounded-lg">${escapeHtml(ds.gymInfo)}</textarea></div>
+            <div><label class="block text-slate-700 font-semibold mb-1.5">LINE 管理員 User ID</label><input id="setAdminLineIds" type="text" value="${escapeHtml(ds.adminLineIds || '')}" class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+            <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
+              <label class="flex items-center gap-2.5 cursor-pointer text-slate-700 text-base"><input id="setAllowWaitlist" type="checkbox" ${ds.allowWaitlist ? 'checked' : ''} class="w-5 h-5 accent-sky-600" /> 團課額滿開放候補</label>
+              <label class="flex items-center gap-2.5 cursor-pointer text-slate-700 text-base"><input id="setAllowCancel" type="checkbox" ${ds.allowCancel ? 'checked' : ''} class="w-5 h-5 accent-sky-600" /> 允許學員自行取消</label>
             </div>
-            <button type="button" id="saveAllSettingsBtn" class="btn-primary w-full py-2.5 rounded-md font-semibold">儲存設定</button>
+            <button type="button" id="saveAllSettingsBtn" class="btn-primary w-full py-3.5 rounded-lg text-base font-semibold">儲存設定</button>
           </section>
 
-          <section class="panel rounded-lg p-5 space-y-3.5 text-xs">
-            <div class="flex items-center justify-between"><h3 class="text-sm font-semibold">自訂報名表單欄位</h3><span class="text-slate-500 mono">${state.draftFields.length}/20</span></div>
-            <div class="divide-y divide-[#222630] border-y border-[#222630]">
+          <section class="panel rounded-xl p-5 space-y-4 text-sm">
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-900">自訂報名表單欄位</h3><span class="text-slate-500 mono font-semibold">${state.draftFields.length}/20</span></div>
+            <div class="divide-y divide-slate-200 border-y border-slate-200">
               ${state.draftFields.map((f, i) => `
-                <div class="py-2.5 flex items-center justify-between gap-2 ${f.enabled ? '' : 'opacity-40'}">
-                  <div class="flex items-center gap-2 min-w-0"><input type="checkbox" data-ftog="${i}" ${f.enabled ? 'checked' : ''} class="w-4 h-4 shrink-0" /><div class="min-w-0"><div class="font-medium truncate">${escapeHtml(f.label)} <span class="text-slate-500 font-normal">(${escapeHtml(TYPE_LABELS[f.type] || f.type)})</span></div></div></div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" data-freq="${i}" class="btn-ghost px-2 py-1 rounded-md ${f.required ? 'text-sky-400' : 'text-slate-500'}">${f.required ? '必填' : '選填'}</button>
-                    <button type="button" data-fmv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} class="btn-ghost px-1.5 py-1 rounded-md disabled:opacity-30">↑</button>
-                    <button type="button" data-fmv="${i}" data-dir="1" ${i === state.draftFields.length - 1 ? 'disabled' : ''} class="btn-ghost px-1.5 py-1 rounded-md disabled:opacity-30">↓</button>
-                    <button type="button" data-fdel="${i}" class="btn-ghost px-1.5 py-1 rounded-md text-red-400">刪除</button>
+                <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${f.enabled ? '' : 'opacity-45'}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <input type="checkbox" data-ftog="${i}" ${f.enabled ? 'checked' : ''} class="w-5 h-5 shrink-0 accent-sky-600" />
+                    <div class="min-w-0"><div class="text-base font-semibold text-slate-900 truncate">${escapeHtml(f.label)} <span class="text-slate-500 text-sm font-normal">(${escapeHtml(TYPE_LABELS[f.type] || f.type)})</span></div></div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-freq="${i}" class="btn-ghost px-3 py-1.5 rounded-lg text-sm font-semibold ${f.required ? 'text-sky-700 border-sky-300 bg-sky-50' : 'text-slate-500'}">${f.required ? '必填' : '選填'}</button>
+                    <button type="button" data-fmv="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} class="btn-ghost px-2.5 py-1.5 rounded-lg text-sm font-bold disabled:opacity-30">↑</button>
+                    <button type="button" data-fmv="${i}" data-dir="1" ${i === state.draftFields.length - 1 ? 'disabled' : ''} class="btn-ghost px-2.5 py-1.5 rounded-lg text-sm font-bold disabled:opacity-30">↓</button>
+                    <button type="button" data-fdel="${i}" class="btn-ghost px-3 py-1.5 rounded-lg text-sm font-semibold text-red-600">刪除</button>
                   </div>
                 </div>
               `).join('')}
             </div>
-            <div class="space-y-2">
-              <div class="font-medium text-slate-300">新增欄位</div>
-              <div class="grid grid-cols-2 gap-2">
-                <input id="addFLabel" type="text" maxlength="80" placeholder="欄位名稱" class="inp px-3 py-2 rounded-md" />
-                <select id="addFType" class="inp px-3 py-2 rounded-md"><option value="text">單行文字</option><option value="tel">電話號碼</option><option value="radio">單選</option><option value="checkbox">多選</option><option value="select">下拉選單</option><option value="textarea">多行備註</option></select>
+            <div class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="font-bold text-slate-800 text-base">新增欄位</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input id="addFLabel" type="text" maxlength="80" placeholder="欄位名稱（例：拳擊經驗）" class="inp px-3.5 py-3 rounded-lg" />
+                <select id="addFType" class="inp px-3.5 py-3 rounded-lg"><option value="text">單行文字</option><option value="tel">電話號碼</option><option value="radio">單選</option><option value="checkbox">多選</option><option value="select">下拉選單</option><option value="textarea">多行備註</option></select>
               </div>
-              <input id="addFOpts" type="text" maxlength="400" placeholder="選項（以逗號分隔）" class="hidden inp w-full px-3 py-2 rounded-md" />
-              <div class="flex items-center justify-between"><label class="flex items-center gap-2 cursor-pointer text-slate-300"><input id="addFReq" type="checkbox" checked class="w-4 h-4" /> 設為必填</label><button type="button" id="addFBtn" class="btn-ghost px-3 py-1.5 rounded-md font-medium">加入清單</button></div>
+              <input id="addFOpts" type="text" maxlength="400" placeholder="選項（以逗號分隔，例：新手, 有基礎）" class="hidden inp w-full px-3.5 py-3 rounded-lg" />
+              <div class="flex items-center justify-between pt-1">
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700 text-base"><input id="addFReq" type="checkbox" checked class="w-5 h-5 accent-sky-600" /> 設為必填</label>
+                <button type="button" id="addFBtn" class="btn-signal px-4 py-2.5 rounded-lg text-sm font-semibold">加入清單</button>
+              </div>
             </div>
-            <button type="button" id="saveAllFieldsBtn" class="btn-primary w-full py-2.5 rounded-md font-semibold">儲存自訂表單</button>
+            <button type="button" id="saveAllFieldsBtn" class="btn-primary w-full py-3.5 rounded-lg text-base font-semibold">儲存自訂表單</button>
           </section>
         </div>
       `;
@@ -758,38 +873,52 @@
     function renderSecurityTab(d) {
       return `
         <div>
-          <div class="text-[11px] mono text-sky-400 tracking-wider">07 / SECURITY & AUDIT</div>
-          <h2 class="text-lg font-bold tracking-tight mt-0.5">帳密與安全紀錄</h2>
+          <div class="text-xs mono font-semibold text-sky-700 tracking-wider">07 / SECURITY & AUDIT</div>
+          <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">帳密與安全紀錄</h2>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          <section class="panel rounded-lg p-5 space-y-4 text-xs">
-            <h3 class="text-sm font-semibold">修改管理員帳號與密碼</h3>
-            <form id="changePwForm" class="space-y-3">
-              <div><label class="block text-slate-400 mb-1">目前密碼</label><input id="cpOld" type="password" required class="inp w-full px-3 py-2 rounded-md" /></div>
-              <div><label class="block text-slate-400 mb-1">帳號</label><input id="cpUser" type="text" value="${escapeHtml(d.adminUsername)}" required class="inp w-full px-3 py-2 rounded-md mono" /></div>
-              <div><label class="block text-slate-400 mb-1">新密碼（至少 10 碼，含大小寫英文字母與數字）</label><input id="cpNew" type="password" required minlength="10" class="inp w-full px-3 py-2 rounded-md" /><div id="pwStrengthHint" class="text-[11px] text-slate-500 mt-1"></div></div>
-              <div><label class="block text-slate-400 mb-1">確認新密碼</label><input id="cpConfirm" type="password" required minlength="10" class="inp w-full px-3 py-2 rounded-md" /></div>
-              <button type="submit" id="cpSubmitBtn" class="btn-primary w-full py-2.5 rounded-md font-semibold">更新帳號密碼</button>
+          <section class="panel rounded-xl p-5 space-y-4 text-sm">
+            <h3 class="text-lg font-bold text-slate-900">修改管理員帳號與密碼</h3>
+            <form id="changePwForm" class="space-y-3.5">
+              <div><label class="block text-slate-700 font-semibold mb-1.5">目前密碼</label><input id="cpOld" type="password" required class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+              <div><label class="block text-slate-700 font-semibold mb-1.5">帳號</label><input id="cpUser" type="text" value="${escapeHtml(d.adminUsername)}" required class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
+              <div><label class="block text-slate-700 font-semibold mb-1.5">新密碼（至少 10 碼，含大小寫英文與數字）</label><input id="cpNew" type="password" required minlength="10" class="inp w-full px-3.5 py-3 rounded-lg" /><div id="pwStrengthHint" class="text-xs text-slate-500 mt-1.5"></div></div>
+              <div><label class="block text-slate-700 font-semibold mb-1.5">確認新密碼</label><input id="cpConfirm" type="password" required minlength="10" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
+              <button type="submit" id="cpSubmitBtn" class="btn-primary w-full py-3.5 rounded-lg text-base font-semibold">更新帳號密碼</button>
             </form>
           </section>
           <div class="space-y-5">
-            <section class="panel rounded-lg p-5 space-y-3 text-xs">
-              <h3 class="text-sm font-semibold">系統安全狀態</h3>
-              <div class="divide-y divide-[#222630]">${(d.securityChecks || []).map(c => `<div class="py-2 flex items-center justify-between gap-2"><span class="text-slate-300">${escapeHtml(c.label)}</span><span class="shrink-0 mono font-medium ${c.ok ? 'text-emerald-400' : 'text-amber-400'}">${c.ok ? 'OK' : 'WARN'}</span></div>`).join('')}</div>
+            <section class="panel rounded-xl p-5 space-y-3 text-sm">
+              <h3 class="text-lg font-bold text-slate-900">系統安全狀態</h3>
+              <div class="divide-y divide-slate-200">${(d.securityChecks || []).map(c => `<div class="py-2.5 flex items-center justify-between gap-2"><span class="text-slate-700 text-base">${escapeHtml(c.label)}</span><span class="shrink-0 mono font-bold px-2.5 py-0.5 rounded-full text-xs ${c.ok ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-300'}">${c.ok ? '正常' : '注意'}</span></div>`).join('')}</div>
             </section>
-            <section class="panel rounded-lg p-5 space-y-2.5 text-xs">
-              <h3 class="text-sm font-semibold">歷史資料封存</h3>
-              <p class="text-slate-400">將 30 天前的舊時段與舊預約移至封存分頁，維持系統高速回應。</p>
-              <button type="button" id="runArchiveBtn" class="btn-ghost px-4 py-2 rounded-md font-medium">封存 30 天前資料</button>
+            <section class="panel rounded-xl p-5 space-y-3 text-sm">
+              <h3 class="text-lg font-bold text-slate-900">歷史資料封存</h3>
+              <p class="text-slate-600 text-base leading-relaxed">將 30 天前的舊時段與舊預約移至封存分頁，維持系統高速回應。</p>
+              <button type="button" id="runArchiveBtn" class="btn-ghost w-full sm:w-auto px-5 py-3 rounded-lg text-base font-semibold">封存 30 天前資料</button>
             </section>
           </div>
         </div>
-        <section class="panel rounded-lg overflow-hidden">
-          <div class="p-4 border-b border-[#222630]"><h3 class="text-sm font-semibold">稽核日誌（最近 30 筆）</h3></div>
-          <div class="overflow-x-auto"><table class="w-full text-xs text-left">
-            <thead class="bg-[#0C0E12] text-slate-400 border-b border-[#222630]"><tr><th class="p-3 font-medium">時間</th><th class="p-3 font-medium">事件</th><th class="p-3 font-medium">操作者</th><th class="p-3 font-medium">說明</th></tr></thead>
-            <tbody class="divide-y divide-[#1E222C]">
-              ${(d.auditLogs || []).map(log => `<tr><td class="p-3 mono text-slate-500 whitespace-nowrap">${escapeHtml(log.time)}</td><td class="p-3 whitespace-nowrap mono font-medium ${log.event.includes('FAIL') || log.event.includes('LOCK') ? 'text-red-400' : 'text-sky-400'}">${escapeHtml(log.event)}</td><td class="p-3 mono text-slate-300">${escapeHtml(log.actor)}</td><td class="p-3 text-slate-400">${escapeHtml(log.detail)}</td></tr>`).join('')}
+        <section class="panel rounded-xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200"><h3 class="text-lg font-bold text-slate-900">稽核日誌（最近 30 筆）</h3></div>
+          <!-- Mobile List -->
+          <div class="divide-y divide-slate-200 md:hidden">
+            ${(d.auditLogs || []).map(log => `
+              <div class="p-4 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="mono text-sm font-bold ${log.event.includes('FAIL') || log.event.includes('LOCK') ? 'text-red-600' : 'text-sky-700'}">${escapeHtml(log.event)}</span>
+                  <span class="mono text-xs text-slate-500">${escapeHtml(log.time)}</span>
+                </div>
+                <div class="text-sm text-slate-700">${escapeHtml(log.detail)}</div>
+                <div class="text-xs mono text-slate-500">操作者：${escapeHtml(log.actor)}</div>
+              </div>
+            `).join('')}
+          </div>
+          <!-- Desktop Table -->
+          <div class="hidden md:block overflow-x-auto"><table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200"><tr><th class="p-3.5 font-semibold">時間</th><th class="p-3.5 font-semibold">事件</th><th class="p-3.5 font-semibold">操作者</th><th class="p-3.5 font-semibold">說明</th></tr></thead>
+            <tbody class="divide-y divide-slate-200">
+              ${(d.auditLogs || []).map(log => `<tr class="hover:bg-slate-50"><td class="p-3.5 mono text-slate-500 whitespace-nowrap">${escapeHtml(log.time)}</td><td class="p-3.5 whitespace-nowrap mono font-bold ${log.event.includes('FAIL') || log.event.includes('LOCK') ? 'text-red-600' : 'text-sky-700'}">${escapeHtml(log.event)}</td><td class="p-3.5 mono text-slate-700">${escapeHtml(log.actor)}</td><td class="p-3.5 text-slate-600">${escapeHtml(log.detail)}</td></tr>`).join('')}
             </tbody>
           </table></div>
         </section>
@@ -804,7 +933,9 @@
       const doLogout = async () => { try { await apiPost({ action: 'adminLogout' }); } catch (e) {} clearSession(); state.loginError = ''; showToast('已登出'); render(); };
       const lb1 = document.getElementById('logoutBtn'), lb2 = document.getElementById('logoutBtnMobile');
       if (lb1) lb1.addEventListener('click', doLogout); if (lb2) lb2.addEventListener('click', doLogout);
-      const refBtn = document.getElementById('refreshAllBtn'); if (refBtn) refBtn.addEventListener('click', fetchDashboard);
+      const refBtn = document.getElementById('refreshAllBtn'), refMobileBtn = document.getElementById('refreshMobileBtn');
+      if (refBtn) refBtn.addEventListener('click', fetchDashboard);
+      if (refMobileBtn) refMobileBtn.addEventListener('click', fetchDashboard);
     }
 
     function bindCommonSlotButtons() {
@@ -904,7 +1035,7 @@
       const wdWrap = document.getElementById('bfWeekdays');
       wdWrap.innerHTML = [1, 2, 3, 4, 5, 6, 0].map(wd => {
         const on = state.batchWeekdays.includes(wd);
-        return `<button type="button" data-bwd="${wd}" class="bwd-btn py-2 rounded-md font-medium border transition ${on ? 'bg-[#18202C] border-sky-400 text-sky-300' : 'bg-[#0C0E12] border-[#262B36] text-slate-400'}">週${WEEKDAYS[wd]}</button>`;
+        return `<button type="button" data-bwd="${wd}" class="bwd-btn py-3 rounded-lg text-sm font-bold border transition ${on ? 'bg-sky-50 border-sky-500 text-sky-900' : 'bg-white border-slate-200 text-slate-500'}">${WEEKDAYS[wd]}</button>`;
       }).join('');
       wdWrap.querySelectorAll('.bwd-btn').forEach(btn => btn.addEventListener('click', () => {
         const wd = Number(btn.dataset.bwd);
@@ -916,14 +1047,14 @@
       const allHours = Array.from(new Set(PRESET_HOURS.concat(customAddedHours))).sort();
       hrWrap.innerHTML = allHours.map(h => {
         const on = state.batchHours.includes(h), end = addMinutesToTime(h, dur);
-        return `<button type="button" data-bhr="${h}" class="bhr-btn py-2 px-1 rounded-md mono font-medium border transition ${on ? 'bg-[#18202C] border-sky-400 text-sky-300' : 'bg-[#0C0E12] border-[#262B36] text-slate-400 hover:border-slate-500'}">${h}<div class="text-[10px] opacity-65">${end}</div></button>`;
+        return `<button type="button" data-bhr="${h}" class="bhr-btn py-2.5 px-1.5 rounded-lg mono text-base font-bold border transition ${on ? 'bg-sky-50 border-sky-500 text-sky-900' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-400'}">${h}<div class="text-xs font-medium opacity-70">~${end}</div></button>`;
       }).join('');
       hrWrap.querySelectorAll('.bhr-btn').forEach(btn => btn.addEventListener('click', () => {
         const h = btn.dataset.bhr;
         state.batchHours = state.batchHours.includes(h) ? state.batchHours.filter(x => x !== h) : state.batchHours.concat(h);
         renderBatchSelectors();
       }));
-      document.getElementById('bfSelectedCount').textContent = `SELECTED ${state.batchHours.length}`;
+      document.getElementById('bfSelectedCount').textContent = `已選 ${state.batchHours.length} 個時段`;
       updateBatchPreviewSummary();
     }
 
@@ -936,7 +1067,7 @@
       let matchDays = 0;
       for (let m = sMs; m <= eMs && matchDays <= 35; m += 86400000) { if (state.batchWeekdays.includes(new Date(m).getDay())) matchDays++; }
       const est = Math.min(80, matchDays * state.batchHours.length);
-      box.textContent = `${matchDays} DAYS × ${state.batchHours.length} SLOTS = ${est} TOTAL (1:1)`;
+      box.textContent = `預計新增：${matchDays} 天 × ${state.batchHours.length} 時段 = ${est} 格（1對1）`;
     }
 
     document.getElementById('bfStartDate').addEventListener('change', updateBatchPreviewSummary);
@@ -1038,7 +1169,7 @@
 
     function bindBookingsEvents() {
       document.querySelectorAll('.bktype-btn').forEach(btn => btn.addEventListener('click', () => { state.filterType = btn.dataset.bktype; render(); }));
-      document.getElementById('bkSearch').addEventListener('input', (e) => { state.filterQuery = e.target.value; render(); });
+      document.getElementById('bkSearch').addEventListener('input', (e) => { state.filterQuery = e.target.value; render('bkSearch'); });
       document.getElementById('bkPayFilter').addEventListener('change', (e) => { state.filterPay = e.target.value; render(); });
       document.getElementById('bkStatusFilter').addEventListener('change', (e) => { state.filterStatus = e.target.value; render(); });
       document.getElementById('pushConfirmChk').addEventListener('change', (e) => { state.sendPushOnConfirm = e.target.checked; });
@@ -1056,7 +1187,7 @@
     }
 
     function bindMembersEvents() {
-      document.getElementById('memberSearch').addEventListener('input', (e) => { state.memberQuery = e.target.value; render(); });
+      document.getElementById('memberSearch').addEventListener('input', (e) => { state.memberQuery = e.target.value; render('memberSearch'); });
     }
 
     function bindFormSettingsEvents() {
@@ -1086,7 +1217,7 @@
         const v = pwInp.value, okLen = v.length >= 10, okUp = /[A-Z]/.test(v), okLo = /[a-z]/.test(v), okNum = /[0-9]/.test(v);
         const score = [okLen, okUp, okLo, okNum].filter(Boolean).length;
         hint.textContent = score === 4 ? '符合強度要求' : `尚缺：${[!okLen && '10碼以上', !okUp && '大寫字母', !okLo && '小寫字母', !okNum && '數字'].filter(Boolean).join('、')}`;
-        hint.className = score === 4 ? 'text-[11px] text-emerald-400 mt-1' : 'text-[11px] text-slate-400 mt-1';
+        hint.className = score === 4 ? 'text-xs font-semibold text-emerald-700 mt-1.5' : 'text-xs text-slate-500 mt-1.5';
       });
       document.getElementById('changePwForm').addEventListener('submit', async (e) => {
         e.preventDefault();
