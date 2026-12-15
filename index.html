@@ -6,6 +6,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://static.line-scdn.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://profile.line-scdn.net; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://api.line.me https://access.line.me https://liffsdk.line-scdn.net; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="no-referrer" />
   <title>吳柏燐拳擊課 — 線上預約</title>
+  <link rel="icon" type="image/jpeg" href="./logo.jpg" />
+  <link rel="apple-touch-icon" href="./logo.jpg" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="./config.js"></script>
@@ -318,7 +320,7 @@
         <header class="sticky top-0 z-30 border-b backdrop-blur-md" style="background:${t.surface}F2; border-color:${t.border}">
           <div class="px-4 pt-4 pb-3 flex items-center justify-between gap-2.5">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-1.5 h-9 rounded-full shrink-0" style="background:${t.accent}"></div>
+              <img src="./logo.jpg" alt="吳柏燐拳擊課" class="w-11 h-11 rounded-full object-cover shrink-0 border" style="border-color:${t.border}" />
               <div class="min-w-0">
                 <div class="text-lg font-bold tracking-tight truncate">${escapeHtml(state.settings.gymName)}</div>
                 <div class="text-sm truncate mt-0.5" style="color:${t.muted}">${escapeHtml(state.user.displayName ? state.user.displayName + ' · ' : '')}${escapeHtml(state.settings.gymSubtitle)}</div>
