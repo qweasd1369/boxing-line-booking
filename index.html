@@ -54,46 +54,6 @@
     </div>
   </div>
 
-  <!-- Payment Report Modal -->
-  <div id="payModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-[2px]">
-    <div id="payModalCard" class="w-full max-w-md rounded-t-2xl sm:rounded-xl p-6 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between pb-3 border-b" id="payModalHeader">
-        <h3 class="text-lg font-bold tracking-wide">回報付款資訊</h3>
-        <button id="closePayModal" type="button" class="text-sm font-medium opacity-75 hover:opacity-100 px-2 py-1">關閉</button>
-      </div>
-      <div id="payModalTarget" class="text-sm mono opacity-85"></div>
-      <div id="payInfoBox" class="p-3.5 rounded-lg text-sm whitespace-pre-line leading-relaxed"></div>
-      <div id="payErrorBox" class="hidden p-3 rounded-lg text-sm font-medium bg-red-50 text-red-700 border border-red-300"></div>
-      <form id="payForm" class="space-y-4">
-        <div>
-          <label class="block text-sm font-semibold mb-1.5 opacity-85">付款方式</label>
-          <select id="payMethod" class="w-full px-3.5 py-3 rounded-lg">
-            <option value="銀行轉帳">銀行轉帳 / ATM / 網銀</option>
-            <option value="LINE Pay">LINE Pay</option>
-            <option value="街口支付">街口支付</option>
-            <option value="現金已付">現場現金</option>
-            <option value="其他">其他</option>
-          </select>
-        </div>
-        <div>
-          <label class="block text-sm font-semibold mb-1.5 opacity-85">帳號後五碼 <span id="lastFiveReqMark" class="opacity-75"></span></label>
-          <input id="payLastFive" type="text" maxlength="20" placeholder="例如 12345" class="w-full px-3.5 py-3 rounded-lg mono" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-sm font-semibold mb-1.5 opacity-85">金額（選填）</label>
-            <input id="payAmount" type="text" maxlength="20" placeholder="例如 1500" class="w-full px-3.5 py-3 rounded-lg mono" />
-          </div>
-          <div>
-            <label class="block text-sm font-semibold mb-1.5 opacity-85">備註（選填）</label>
-            <input id="payNote" type="text" maxlength="100" placeholder="備註事項" class="w-full px-3.5 py-3 rounded-lg" />
-          </div>
-        </div>
-        <button id="submitPayBtn" type="submit" class="w-full py-3.5 rounded-lg text-base font-semibold tracking-wide transition">送出付款回報</button>
-      </form>
-    </div>
-  </div>
-
   <!-- Toast -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-lg text-sm font-semibold border shadow-xl transition-opacity duration-200 opacity-0 pointer-events-none whitespace-nowrap"></div>
 
@@ -175,9 +135,6 @@
       selected1on1Date: '',
       selectedGroupDate: '',
       selectedClassId: '',
-      activePayBooking: null,
-      paySubmitting: false,
-      adminSendPushOnConfirm: false,
       user: { displayName: IS_DEMO ? '試玩學員' : '', idToken: '' },
       settings: {
         gymName: '吳柏燐拳擊課',
@@ -186,14 +143,12 @@
         allowCancel: false,
         cancelCutoffHours: 0,
         allowWaitlist: true,
-        paymentInfo: '請於管理後台設定收款帳號資訊。',
         gymInfo: '肯將拳擊運動訓練中心 KENJON Boxing Center\n地址：247新北市蘆洲區鷺江街12號\n電話：02 2848 7599'
       },
       member: null,
       classes: [],
       fields: [],
       myBookings: [],
-      pendingPayments: [],
       formValues: {},
       formError: '',
       lastBooking: null
@@ -252,7 +207,6 @@
       state.classes = Array.isArray(d.classes) ? d.classes : [];
       state.fields = Array.isArray(d.fields) ? d.fields : [];
       state.myBookings = Array.isArray(d.myBookings) ? d.myBookings : [];
-      state.pendingPayments = Array.isArray(d.pendingPayments) ? d.pendingPayments : [];
 
       if (state.member && state.member.lastAnswers) state.formValues = Object.assign({}, state.member.lastAnswers);
       if (!state.formValues.name && state.member && state.member.name) state.formValues.name = state.member.name;
@@ -307,8 +261,6 @@
       applyThemeColors();
       const t = getTheme();
       const app = document.getElementById('app');
-      const tabCols = state.isAdmin ? 'grid-cols-4' : 'grid-cols-3';
-      const pendingReviewCount = state.pendingPayments.filter(p => p.paymentStatus === '待核對').length;
 
       app.innerHTML = `
         ${!state.isDemo && state.authRequired ? `
@@ -329,11 +281,10 @@
             <button id="openInfoBtn" type="button" class="shrink-0 text-sm font-semibold px-3.5 py-2 rounded-lg border transition" style="background:${t.surface}; border-color:${t.border}; color:${t.text}">場館資訊</button>
           </div>
 
-          <nav class="grid ${tabCols} px-2 text-sm font-semibold">
+          <nav class="grid grid-cols-3 px-2 text-sm font-semibold">
             ${renderTabBtn('oneOnOne', '1對1 預約', t)}
             ${renderTabBtn('group', '團體課程', t)}
             ${renderTabBtn('bookings', state.myBookings.length > 0 ? `我的預約(${state.myBookings.length})` : '我的預約', t)}
-            ${state.isAdmin ? renderTabBtn('admin', pendingReviewCount > 0 ? `核帳(${pendingReviewCount})` : '核帳', t) : ''}
           </nav>
         </header>
 
@@ -342,7 +293,6 @@
           ${state.activeTab === 'group' ? renderGroupClassesView(t) : ''}
           ${state.activeTab === 'form' ? renderFormView(t) : ''}
           ${state.activeTab === 'bookings' ? renderBookingsView(t) : ''}
-          ${state.activeTab === 'admin' && state.isAdmin ? renderAdminView(t) : ''}
         </main>
       `;
 
@@ -350,8 +300,6 @@
       if (state.activeTab === 'oneOnOne') bind1on1Events();
       if (state.activeTab === 'group') bindGroupEvents();
       if (state.activeTab === 'form') bindFormEvents();
-      if (state.activeTab === 'bookings') bindBookingsEvents();
-      if (state.activeTab === 'admin' && state.isAdmin) bindAdminEvents();
     }
 
     function renderTabBtn(tabId, label, t) {
@@ -550,13 +498,12 @@
             <div class="p-5 space-y-4">
               <div class="grid grid-cols-2 gap-3 text-sm">
                 <div><div style="color:${t.muted}">指導教練</div><div class="text-base font-semibold mt-0.5">${escapeHtml(bk.coach || '吳柏燐教練')}</div></div>
-                <div><div style="color:${t.muted}">付款狀態</div><div class="text-base font-semibold mt-0.5" style="color:${t.danger}">待付款</div></div>
+                <div><div style="color:${t.muted}">預約狀態</div><div class="text-base font-semibold mt-0.5" style="color:${isWaitlist ? t.warn : t.ok}">${escapeHtml(bk.status || '已報名')}</div></div>
               </div>
               ${bk.summary ? `<div class="p-3.5 rounded-lg text-sm whitespace-pre-line leading-relaxed" style="background:${t.surfaceAlt}; color:${t.muted}">${escapeHtml(bk.summary)}</div>` : ''}
-              <button type="button" id="ticketPayBtn" class="w-full py-3.5 rounded-lg text-base font-bold" style="background:${t.primary}; color:${t.primaryText}">查看匯款資訊並回報付款</button>
               <div class="grid grid-cols-2 gap-2.5">
-                <button type="button" id="goMyBookingsBtn" class="py-3 rounded-lg text-sm font-semibold border" style="border-color:${t.border}; color:${t.text}">我的預約</button>
-                <button type="button" id="goBackTabBtn" class="py-3 rounded-lg text-sm font-semibold border" style="border-color:${t.border}; color:${t.text}">返回列表</button>
+                <button type="button" id="goMyBookingsBtn" class="py-3.5 rounded-lg text-base font-bold" style="background:${t.primary}; color:${t.primaryText}">查看我的預約</button>
+                <button type="button" id="goBackTabBtn" class="py-3.5 rounded-lg text-base font-semibold border" style="border-color:${t.border}; color:${t.text}">返回課表</button>
               </div>
             </div>
           </div>
@@ -626,12 +573,11 @@
     }
 
     // =========================================================================
-    // 5. 我的預約紀錄 & 核帳
+    // 5. 我的預約紀錄
     // =========================================================================
-    function renderStatusDot(payStatus, t) {
-      if (payStatus === '已確認付款') return `<span class="inline-flex items-center gap-1.5 text-sm font-bold shrink-0" style="color:${t.ok}"><span class="w-2 h-2 rounded-full" style="background:${t.ok}"></span>已收款</span>`;
-      if (payStatus === '待核對') return `<span class="inline-flex items-center gap-1.5 text-sm font-bold shrink-0" style="color:${t.warn}"><span class="w-2 h-2 rounded-full" style="background:${t.warn}"></span>核對中</span>`;
-      return `<span class="inline-flex items-center gap-1.5 text-sm font-bold shrink-0" style="color:${t.danger}"><span class="w-2 h-2 rounded-full" style="background:${t.danger}"></span>待付款</span>`;
+    function renderBookingStatus(status, t) {
+      if (status === '候補') return `<span class="inline-flex items-center gap-1.5 text-sm font-bold shrink-0" style="color:${t.warn}"><span class="w-2 h-2 rounded-full" style="background:${t.warn}"></span>候補中</span>`;
+      return `<span class="inline-flex items-center gap-1.5 text-sm font-bold shrink-0" style="color:${t.ok}"><span class="w-2 h-2 rounded-full" style="background:${t.ok}"></span>已預約</span>`;
     }
 
     function renderBookingsView(t) {
@@ -645,26 +591,18 @@
         </div>
         <div class="space-y-3">
           ${state.myBookings.map(bk => {
-            const payStatus = bk.paymentStatus || '未付款';
-            const canReport = payStatus !== '已確認付款';
             const clsObj = state.classes.find(c => c.id === bk.classId);
             const typeLabel = clsObj ? getClassType(clsObj) : (String(bk.classId || '').startsWith('P') ? '1對1' : '團課');
             return `
-              <div class="rounded-xl p-4 border space-y-3" style="background:${t.surface}; border-color:${t.border}">
+              <div class="rounded-xl p-4 border space-y-2" style="background:${t.surface}; border-color:${t.border}">
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="text-sm mono font-bold" style="color:${t.accent}">${typeLabel} · ${escapeHtml(bk.dateTime)}</div>
                     <div class="text-lg font-bold mt-1">${escapeHtml(bk.title)}</div>
-                    <div class="text-sm mono mt-0.5" style="color:${t.muted}">${escapeHtml(bk.bookingId)} · ${escapeHtml(bk.status)}</div>
+                    <div class="text-sm mono mt-0.5" style="color:${t.muted}">${escapeHtml(bk.bookingId)}</div>
                   </div>
-                  ${renderStatusDot(payStatus, t)}
+                  ${renderBookingStatus(bk.status, t)}
                 </div>
-                ${bk.paymentInfo ? `<div class="text-sm p-3 rounded-lg mono" style="background:${t.surfaceAlt}; color:${t.text}">${escapeHtml(bk.paymentInfo)}</div>` : ''}
-                ${canReport ? `
-                  <div class="pt-3 border-t" style="border-color:${t.border}">
-                    <button type="button" data-pay-id="${escapeHtml(bk.bookingId)}" class="report-pay-btn w-full py-3 rounded-lg text-base font-bold" style="background:${t.primary}; color:${t.primaryText}">${payStatus === '待核對' ? '更新付款資訊' : '通知已付款'}</button>
-                  </div>
-                ` : ''}
               </div>
             `;
           }).join('')}
@@ -672,89 +610,9 @@
       `;
     }
 
-    function renderAdminView(t) {
-      return `
-        <div class="rounded-xl p-4 border flex items-center justify-between gap-3" style="background:${t.surface}; border-color:${t.border}">
-          <div><div class="text-base font-bold">教練管理後台</div><div class="text-sm mt-0.5" style="color:${t.muted}">批次排班、名單點名與設定</div></div>
-          <a href="./admin.html" class="shrink-0 text-sm px-4 py-2.5 rounded-lg font-bold" style="background:${t.primary}; color:${t.primaryText}">開啟後台</a>
-        </div>
-        <section class="rounded-xl p-4 border space-y-3.5" style="background:${t.surface}; border-color:${t.border}">
-          <div class="flex items-center justify-between"><h3 class="text-base font-bold">待核對款項</h3><span class="text-sm font-bold mono" style="color:${t.accent}">${state.pendingPayments.length} 筆</span></div>
-          <label class="flex items-center gap-2.5 text-sm cursor-pointer" style="color:${t.muted}">
-            <input id="adminPushToggle" type="checkbox" ${state.adminSendPushOnConfirm ? 'checked' : ''} class="w-5 h-5" />
-            <span>確認收款時推播通知學員（不勾則 0 額度）</span>
-          </label>
-          ${state.pendingPayments.length === 0 ? `<div class="py-8 text-center text-base" style="color:${t.muted}">無待核對款項</div>` : `
-            <div class="divide-y" style="border-color:${t.border}">
-              ${state.pendingPayments.map(p => `
-                <div class="py-4 space-y-2">
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0"><div class="text-base font-bold">${escapeHtml(p.studentName)}</div><div class="text-sm truncate mono" style="color:${t.muted}">${escapeHtml(p.dateTime)} · ${escapeHtml(p.title)}</div></div>
-                    ${renderStatusDot(p.paymentStatus, t)}
-                  </div>
-                  ${p.paymentInfo ? `<div class="text-sm font-semibold mono" style="color:${t.warn}">${escapeHtml(p.paymentInfo)}</div>` : ''}
-                  <div class="pt-1"><button type="button" data-confirm-pay="${escapeHtml(p.bookingId)}" class="confirm-pay-btn w-full py-3 rounded-lg text-base font-bold" style="background:${t.primary}; color:${t.primaryText}">確認收款</button></div>
-                </div>
-              `).join('')}
-            </div>
-          `}
-        </section>
-      `;
-    }
-
     // =========================================================================
     // 6. 彈窗與事件綁定
     // =========================================================================
-    function openPayModal(booking) {
-      const t = getTheme();
-      state.activePayBooking = booking;
-      const modal = document.getElementById('payModal'), card = document.getElementById('payModalCard'), hdr = document.getElementById('payModalHeader'), infoBox = document.getElementById('payInfoBox'), errBox = document.getElementById('payErrorBox'), submitBtn = document.getElementById('submitPayBtn');
-      card.style.backgroundColor = t.surface; card.style.color = t.text; card.style.border = `1px solid ${t.border}`;
-      hdr.style.borderColor = t.border;
-      infoBox.style.backgroundColor = t.surfaceAlt; infoBox.style.color = t.text;
-      infoBox.textContent = state.settings.paymentInfo || '付款完成後請填寫以下資訊通知教練。';
-      submitBtn.style.backgroundColor = t.primary; submitBtn.style.color = t.primaryText;
-      ['payMethod', 'payLastFive', 'payAmount', 'payNote'].forEach(id => { const el = document.getElementById(id); el.style.backgroundColor = t.inputBg; el.style.border = `1px solid ${t.border}`; el.style.color = t.text; });
-      document.getElementById('payModalTarget').textContent = `${booking.title} · ${booking.dateTime} (${booking.bookingId})`;
-      document.getElementById('payLastFive').value = ''; document.getElementById('payAmount').value = ''; document.getElementById('payNote').value = '';
-      errBox.classList.add('hidden'); updatePayMethodUI();
-      modal.classList.remove('hidden'); modal.classList.add('flex');
-    }
-
-    function closePayModal() { document.getElementById('payModal').classList.add('hidden'); document.getElementById('payModal').classList.remove('flex'); state.activePayBooking = null; }
-    function updatePayMethodUI() { document.getElementById('lastFiveReqMark').textContent = document.getElementById('payMethod').value === '銀行轉帳' ? '（必填）' : '（選填）'; }
-
-    document.getElementById('closePayModal').addEventListener('click', closePayModal);
-    document.getElementById('payMethod').addEventListener('change', updatePayMethodUI);
-    document.getElementById('payForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (state.paySubmitting || !state.activePayBooking) return;
-      const method = document.getElementById('payMethod').value, lastFive = document.getElementById('payLastFive').value.trim(), amount = document.getElementById('payAmount').value.trim(), note = document.getElementById('payNote').value.trim(), errBox = document.getElementById('payErrorBox'), submitBtn = document.getElementById('submitPayBtn');
-      if (method === '銀行轉帳' && !lastFive) { errBox.textContent = '請填寫匯款帳號後五碼'; errBox.classList.remove('hidden'); return; }
-      errBox.classList.add('hidden'); state.paySubmitting = true; submitBtn.disabled = true; submitBtn.textContent = '送出中...';
-      const bk = state.activePayBooking;
-      if (state.isDemo) {
-        setTimeout(() => {
-          const target = state.myBookings.find(x => x.bookingId === bk.bookingId);
-          if (target) { target.paymentStatus = '待核對'; target.paymentInfo = [method, lastFive].filter(Boolean).join('｜'); }
-          state.paySubmitting = false; submitBtn.disabled = false; submitBtn.textContent = '送出付款回報';
-          closePayModal(); state.lastBooking = null; state.activeTab = 'bookings'; render(); showToast('已送出付款回報');
-        }, 250);
-        return;
-      }
-      try {
-        const res = await postToGas({ action: 'reportPayment', bookingId: bk.bookingId, method, lastFive, amount, note });
-        if (!res.ok) { errBox.textContent = res.error || '回報失敗'; errBox.classList.remove('hidden'); return; }
-        try {
-          if (typeof liff !== 'undefined' && liff.isInClient()) {
-            const p = res.payment;
-            await liff.sendMessages([{ type: 'text', text: `【已付款通知】\n學員：${p.studentName}\n課程：${p.title}\n時間：${p.dateTime}\n單號：${p.bookingId}\n明細：${p.paymentInfo}` }]);
-          }
-        } catch (msgErr) {}
-        await fetchInitialData(); closePayModal(); state.lastBooking = null; state.activeTab = 'bookings'; render(); showToast('已通知教練核對款項');
-      } catch (err) { errBox.textContent = '連線失敗：' + err.message; errBox.classList.remove('hidden'); }
-      finally { state.paySubmitting = false; submitBtn.disabled = false; submitBtn.textContent = '送出付款回報'; }
-    });
 
     function bindGlobalEvents() {
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => { state.activeTab = btn.dataset.nav; state.formError = ''; state.lastBooking = null; render(); }));
@@ -788,8 +646,6 @@
     }
 
     function bindFormEvents() {
-      const ticketPayBtn = document.getElementById('ticketPayBtn');
-      if (ticketPayBtn && state.lastBooking) ticketPayBtn.addEventListener('click', () => openPayModal(state.lastBooking));
       const goMyBookingsBtn = document.getElementById('goMyBookingsBtn');
       if (goMyBookingsBtn) goMyBookingsBtn.addEventListener('click', () => { state.lastBooking = null; state.activeTab = 'bookings'; render(); });
       const goBackTabBtn = document.getElementById('goBackTabBtn');
@@ -823,7 +679,7 @@
         if (state.isDemo) {
           setTimeout(() => {
             if (cls.booked < cls.capacity) cls.booked += 1;
-            const bk = { bookingId: 'BK-DEMO-' + Math.floor(200 + Math.random() * 700), classId: cls.id, title: cls.title, coach: cls.coach, dateTime: `${cls.date} ${cls.time}`, status: '已報名', paymentStatus: '未付款', summary: '' };
+            const bk = { bookingId: 'BK-DEMO-' + Math.floor(200 + Math.random() * 700), classId: cls.id, title: cls.title, coach: cls.coach, dateTime: `${cls.date} ${cls.time}`, status: '已報名', summary: '' };
             state.myBookings.unshift(bk); state.lastBooking = bk; state.submitting = false; render();
           }, 250);
           return;
@@ -835,30 +691,12 @@
           try {
             if (typeof liff !== 'undefined' && liff.isInClient()) {
               const b = res.booking;
-              await liff.sendMessages([{ type: 'text', text: `【${state.settings.gymName} 預約通知】\n課程：${b.title}\n時間：${b.dateTime}\n單號：${b.bookingId}\n付款狀態：尚未付款` }]);
+              await liff.sendMessages([{ type: 'text', text: `【${state.settings.gymName} 預約通知】\n課程：${b.title}\n時間：${b.dateTime}\n單號：${b.bookingId}` }]);
             }
           } catch (e) {}
           await fetchInitialData(); state.submitting = false; render();
         } catch (err) { state.formError = '連線失敗：' + err.message; state.submitting = false; render(); }
       });
-    }
-
-    function bindBookingsEvents() {
-      document.querySelectorAll('.report-pay-btn').forEach(btn => btn.addEventListener('click', () => {
-        const bk = state.myBookings.find(b => b.bookingId === btn.dataset.payId); if (bk) openPayModal(bk);
-      }));
-    }
-
-    function bindAdminEvents() {
-      const pushToggle = document.getElementById('adminPushToggle');
-      if (pushToggle) pushToggle.addEventListener('change', () => { state.adminSendPushOnConfirm = pushToggle.checked; });
-      document.querySelectorAll('.confirm-pay-btn').forEach(btn => btn.addEventListener('click', async () => {
-        const bookingId = btn.dataset.confirmPay;
-        if (!confirm(`確認已收到 ${bookingId} 的款項？`)) return;
-        const res = await postToGas({ action: 'confirmPayment', bookingId, sendPush: state.adminSendPushOnConfirm });
-        if (!res.ok) return alert(res.error);
-        await fetchInitialData(); render(); showToast('已確認收款');
-      }));
     }
 
     let toastTimer = null;

@@ -187,8 +187,8 @@
       selectedDate: formatIsoDate(nowInit),
       batchWeekdays: [1, 2, 3, 4, 5],
       batchHours: ['14:00', '15:00', '19:00', '20:00'],
-      filterQuery: '', filterType: 'ALL', filterPay: 'ALL', filterStatus: 'ACTIVE',
-      sendPushOnConfirm: false, memberQuery: '',
+      filterQuery: '', filterType: 'ALL', filterStatus: 'ACTIVE',
+      memberQuery: '',
       draftFields: [], draftSettings: null
     };
 
@@ -314,13 +314,10 @@
     function renderAdminShell(root) {
       const minsLeft = Math.max(0, Math.floor((state.expiresAt - Date.now()) / 60000));
       const d = state.data;
-      const pendingBadge = d && d.stats && d.stats.pendingReview > 0
-        ? `<span class="px-2 py-0.5 rounded-full text-xs bg-amber-100 text-amber-800 font-bold mono">${d.stats.pendingReview}</span>` : '';
-
       const NAV_ITEMS = [
         { id: 'oneOnOne', label: '1對1 行事曆', icon: ICONS.cal },
         { id: 'groupClasses', label: '團體課程', icon: ICONS.layers },
-        { id: 'bookings', label: '名單與核帳', icon: ICONS.list, badge: pendingBadge },
+        { id: 'bookings', label: '預約名單', icon: ICONS.list },
         { id: 'dashboard', label: '營運總覽', icon: ICONS.grid },
         { id: 'members', label: '學員名單', icon: ICONS.users },
         { id: 'formSettings', label: '表單與設定', icon: ICONS.sliders },
@@ -393,10 +390,10 @@
       return '';
     }
 
-    function statusTag(payStatus) {
-      if (payStatus === '已確認付款') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>已收款</span>`;
-      if (payStatus === '待核對') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-300"><span class="w-2 h-2 rounded-full bg-amber-500"></span>待核對</span>`;
-      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-red-50 text-red-700 border border-red-200"><span class="w-2 h-2 rounded-full bg-red-600"></span>未付款</span>`;
+    function bookingStatusTag(status) {
+      if (status === '已取消') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-slate-100 text-slate-600 border border-slate-200"><span class="w-2 h-2 rounded-full bg-slate-400"></span>已取消</span>`;
+      if (status === '候補') return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-amber-50 text-amber-800 border border-amber-300"><span class="w-2 h-2 rounded-full bg-amber-500"></span>候補中</span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-600"></span>已報名</span>`;
     }
 
     // =========================================================================
@@ -593,7 +590,7 @@
     }
 
     // =========================================================================
-    // 5. 名單與核帳（手機版大字卡片 + 電腦版表格）
+    // 5. 預約名單（手機版大字卡片 + 電腦版表格）
     // =========================================================================
     function getBookingType(b, d) {
       const c = (d.classes || []).find(x => x.id === b.classId);
@@ -607,8 +604,7 @@
         if (state.filterType !== 'ALL' && getBookingType(b, d) !== state.filterType) return false;
         if (state.filterStatus === 'ACTIVE' && b.status === '已取消') return false;
         if (state.filterStatus === 'CANCELLED' && b.status !== '已取消') return false;
-        if (state.filterPay !== 'ALL' && b.paymentStatus !== state.filterPay) return false;
-        if (q && !(b.bookingId + b.studentName + b.phone + b.lineName + b.title + b.paymentInfo + b.summary).toLowerCase().includes(q)) return false;
+        if (q && !(b.bookingId + b.studentName + b.phone + b.lineName + b.title + b.summary).toLowerCase().includes(q)) return false;
         return true;
       });
     }
@@ -618,8 +614,8 @@
       return `
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">03 / BOOKINGS & PAYMENTS</div>
-            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">名單與核帳 <span class="text-base font-semibold text-slate-500 mono ml-1">(${list.length})</span></h2>
+            <div class="text-xs mono font-semibold text-sky-700 tracking-wider">03 / BOOKINGS</div>
+            <h2 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">預約名單 <span class="text-base font-semibold text-slate-500 mono ml-1">(${list.length})</span></h2>
           </div>
           <button type="button" id="exportCsvBtn" class="btn-ghost px-4 py-2.5 rounded-lg text-sm font-semibold">匯出 CSV</button>
         </div>
@@ -632,24 +628,14 @@
               return `<button type="button" data-bktype="${tKey}" class="bktype-btn px-3.5 py-2.5 rounded-lg border transition ${on ? 'bg-sky-50 border-sky-500 text-sky-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${lbl}</button>`;
             }).join('')}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input id="bkSearch" type="text" value="${escapeHtml(state.filterQuery)}" placeholder="搜尋姓名、手機、後五碼、單號" class="inp px-3.5 py-3 rounded-lg" />
-            <select id="bkPayFilter" class="inp px-3.5 py-3 rounded-lg">
-              <option value="ALL" ${state.filterPay === 'ALL' ? 'selected' : ''}>付款狀態：全部</option>
-              <option value="待核對" ${state.filterPay === '待核對' ? 'selected' : ''}>待核對</option>
-              <option value="未付款" ${state.filterPay === '未付款' ? 'selected' : ''}>未付款</option>
-              <option value="已確認付款" ${state.filterPay === '已確認付款' ? 'selected' : ''}>已收款</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <input id="bkSearch" type="text" value="${escapeHtml(state.filterQuery)}" placeholder="搜尋姓名、手機、課程、單號" class="inp px-3.5 py-3 rounded-lg" />
             <select id="bkStatusFilter" class="inp px-3.5 py-3 rounded-lg">
               <option value="ACTIVE" ${state.filterStatus === 'ACTIVE' ? 'selected' : ''}>僅顯示有效預約</option>
               <option value="ALL" ${state.filterStatus === 'ALL' ? 'selected' : ''}>包含已取消</option>
               <option value="CANCELLED" ${state.filterStatus === 'CANCELLED' ? 'selected' : ''}>僅顯示已取消</option>
             </select>
           </div>
-          <label class="flex items-center gap-2.5 text-sm text-slate-600 cursor-pointer pt-1">
-            <input id="pushConfirmChk" type="checkbox" ${state.sendPushOnConfirm ? 'checked' : ''} class="w-5 h-5 accent-sky-600" />
-            <span>確認收款時推播通知學員（不勾選則 0 推播額度）</span>
-          </label>
         </div>
 
         <!-- Mobile Cards -->
@@ -666,20 +652,18 @@
                     </div>
                     <div class="text-sm text-slate-600 mono mt-1">${escapeHtml(b.phone || b.lineName)}</div>
                   </div>
-                  ${statusTag(b.paymentStatus)}
+                  ${bookingStatusTag(b.status)}
                 </div>
                 <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-1 text-sm">
                   <div class="font-bold text-slate-900">${escapeHtml(b.title)}</div>
                   <div class="text-sky-700 font-semibold mono">${escapeHtml(b.dateTime)}</div>
-                  <div class="text-xs text-slate-500 mono">${escapeHtml(b.bookingId)} · ${escapeHtml(b.status)}</div>
+                  <div class="text-xs text-slate-500 mono">${escapeHtml(b.bookingId)}</div>
                   ${b.summary ? `<div class="text-slate-600 pt-1.5 border-t border-slate-200 mt-1.5">${escapeHtml(b.summary)}</div>` : ''}
                 </div>
-                ${b.paymentInfo ? `<div class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm font-semibold text-amber-900 mono">${escapeHtml(b.paymentInfo)}</div>` : ''}
                 ${!isCancelled ? `
                   <div class="flex flex-wrap gap-2 pt-1">
                     <button type="button" data-checkin="${escapeHtml(b.bookingId)}" class="checkin-btn flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold border ${b.checkIn === '已報到' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white border-slate-300 text-slate-700'}">${b.checkIn === '已報到' ? '已報到' : '點名報到'}</button>
-                    ${b.paymentStatus !== '已確認付款' ? `<button type="button" data-confirm-pay="${escapeHtml(b.bookingId)}" class="bk-confirm-btn btn-signal flex-1 py-2.5 px-3 rounded-lg text-sm font-semibold">確認收款</button>` : ''}
-                    <button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost py-2.5 px-3.5 rounded-lg text-sm font-semibold text-red-600">代取消</button>
+                    <button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost py-2.5 px-4 rounded-lg text-sm font-semibold text-red-600">代取消</button>
                   </div>
                 ` : ''}
               </div>
@@ -690,7 +674,7 @@
         <!-- Desktop Table -->
         <div class="hidden md:block panel rounded-xl overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-            <tr><th class="p-4 font-semibold">學員</th><th class="p-4 font-semibold">課程與時段</th><th class="p-4 font-semibold">表單回覆</th><th class="p-4 font-semibold">付款</th><th class="p-4 font-semibold">報到</th><th class="p-4 font-semibold text-right">操作</th></tr>
+            <tr><th class="p-4 font-semibold">學員</th><th class="p-4 font-semibold">課程與時段</th><th class="p-4 font-semibold">表單回覆</th><th class="p-4 font-semibold">狀態</th><th class="p-4 font-semibold">報到</th><th class="p-4 font-semibold text-right">操作</th></tr>
           </thead>
           <tbody class="divide-y divide-slate-200">
             ${list.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">查無資料</td></tr>` : list.map(b => {
@@ -703,12 +687,11 @@
                     <div class="text-slate-600 mono text-xs">${escapeHtml(b.phone || b.lineName)}</div>
                   </td>
                   <td class="p-4 whitespace-nowrap"><div class="font-semibold text-slate-900">${escapeHtml(b.title)}</div><div class="text-sky-700 font-medium mono">${escapeHtml(b.dateTime)}</div><div class="text-xs text-slate-500 mono">${escapeHtml(b.bookingId)}</div></td>
-                  <td class="p-4 max-w-[240px] text-slate-600">${escapeHtml(b.summary || '—')}</td>
-                  <td class="p-4">${statusTag(b.paymentStatus)}${b.paymentInfo ? `<div class="text-xs text-slate-700 mono mt-1.5 max-w-[220px]">${escapeHtml(b.paymentInfo)}</div>` : ''}</td>
+                  <td class="p-4 max-w-[260px] text-slate-600">${escapeHtml(b.summary || '—')}</td>
+                  <td class="p-4 whitespace-nowrap">${bookingStatusTag(b.status)}</td>
                   <td class="p-4 whitespace-nowrap">${!isCancelled ? `<button type="button" data-checkin="${escapeHtml(b.bookingId)}" class="checkin-btn px-3 py-1.5 rounded-lg font-semibold border ${b.checkIn === '已報到' ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-300 text-slate-700'}">${b.checkIn === '已報到' ? '已報到' : '未報到'}</button>` : '—'}</td>
-                  <td class="p-4 text-right whitespace-nowrap space-x-1.5">
-                    ${!isCancelled && b.paymentStatus !== '已確認付款' ? `<button type="button" data-confirm-pay="${escapeHtml(b.bookingId)}" class="bk-confirm-btn btn-signal px-3.5 py-1.5 rounded-lg font-semibold">確認收款</button>` : ''}
-                    ${!isCancelled ? `<button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost px-3 py-1.5 rounded-lg text-red-600 font-medium">代取消</button>` : ''}
+                  <td class="p-4 text-right whitespace-nowrap">
+                    ${!isCancelled ? `<button type="button" data-admin-cancel="${escapeHtml(b.bookingId)}" class="bk-cancel-btn btn-ghost px-3 py-1.5 rounded-lg text-red-600 font-medium">代取消</button>` : '—'}
                   </td>
                 </tr>
               `;
@@ -726,7 +709,7 @@
       const pOpen = d.classes.filter(c => getClassType(c) === '1對1' && c.status === '開放' && c.date >= todayIso && c.booked < c.capacity).length;
       const gOpen = d.classes.filter(c => getClassType(c) === '團課' && c.status === '開放' && c.date >= todayIso).length;
       const s = d.stats;
-      const pending = d.bookings.filter(b => (b.status === '已報名' || b.status === '候補') && b.paymentStatus === '待核對');
+      const recentActive = d.bookings.filter(b => b.status === '已報名' || b.status === '候補');
       return `
         <div class="flex items-end justify-between">
           <div>
@@ -735,27 +718,31 @@
           </div>
           <button type="button" id="dashRefreshBtn" class="btn-ghost px-4 py-2.5 rounded-lg text-sm font-semibold">重新整理</button>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           ${statCard('1對1 空檔', pOpen, 'text-sky-700')}
           ${statCard('開放團體課', gOpen, 'text-slate-900')}
-          ${statCard('有效預約', s.activeBookings, 'text-slate-900')}
-          ${statCard('待核對付款', s.pendingReview, 'text-amber-600')}
-          ${statCard('已確認收款', s.paidCount, 'text-emerald-700')}
+          ${statCard('有效預約', s.activeBookings, 'text-emerald-700')}
           ${statCard('學員人數', s.totalMembers, 'text-slate-900')}
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section class="panel rounded-xl p-5 space-y-3">
-            <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-900">待核對付款</h3><button type="button" data-jump="bookings" class="jump-btn text-sm font-semibold text-sky-700 hover:underline">查看全部</button></div>
-            ${pending.length === 0 ? `<div class="py-8 text-center text-base text-slate-500">目前無待核對款項</div>` : `
-              <div class="divide-y divide-slate-200">${pending.slice(0, 6).map(b => `
-                <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="text-base font-bold text-slate-900">${escapeHtml(b.studentName)}</div>
-                    <div class="text-sm text-slate-600 truncate mono">${escapeHtml(b.dateTime)} · ${escapeHtml(b.title)}</div>
-                    <div class="text-sm text-amber-800 font-semibold mono mt-0.5">${escapeHtml(b.paymentInfo)}</div>
+            <div class="flex items-center justify-between"><h3 class="text-lg font-bold text-slate-900">最新預約紀錄</h3><button type="button" data-jump="bookings" class="jump-btn text-sm font-semibold text-sky-700 hover:underline">查看全部</button></div>
+            ${recentActive.length === 0 ? `<div class="py-8 text-center text-base text-slate-500">目前尚無有效預約</div>` : `
+              <div class="divide-y divide-slate-200">${recentActive.slice(0, 6).map(b => {
+                const bType = getBookingType(b, d);
+                return `
+                  <div class="py-3.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded text-xs font-bold mono ${bType === '1對1' ? 'bg-sky-50 text-sky-700 border border-sky-200' : 'bg-slate-100 text-slate-700'}">${bType}</span>
+                        <span class="text-base font-bold text-slate-900 truncate">${escapeHtml(b.studentName)}</span>
+                      </div>
+                      <div class="text-sm text-slate-600 truncate mono mt-0.5">${escapeHtml(b.dateTime)} · ${escapeHtml(b.title)}</div>
+                    </div>
+                    ${bookingStatusTag(b.status)}
                   </div>
-                  <button type="button" data-quick-confirm="${escapeHtml(b.bookingId)}" class="quick-confirm-btn btn-signal shrink-0 px-4 py-2.5 rounded-lg text-sm font-semibold">確認收款</button>
-                </div>`).join('')}</div>
+                `;
+              }).join('')}</div>
             `}
           </section>
           <section class="panel rounded-xl p-5 space-y-3">
@@ -823,10 +810,9 @@
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <section class="panel rounded-xl p-5 space-y-4 text-sm">
-            <h3 class="text-lg font-bold text-slate-900">系統外觀與收款設定</h3>
+            <h3 class="text-lg font-bold text-slate-900">系統外觀與場館設定</h3>
             <div><label class="block text-slate-700 font-semibold mb-1.5">系統標題</label><input id="setGymName" type="text" value="${escapeHtml(ds.gymName)}" class="inp w-full px-3.5 py-3 rounded-lg" /></div>
             <div><label class="block text-slate-700 font-semibold mb-1.5">學員端配色</label><select id="setTheme" class="inp w-full px-3.5 py-3 rounded-lg"><option value="clean" ${ds.theme === 'clean' ? 'selected' : ''}>鈦銀明亮科技（預設）</option><option value="dark" ${ds.theme === 'dark' ? 'selected' : ''}>碳黑精密科技</option><option value="neon" ${ds.theme === 'neon' ? 'selected' : ''}>深空訊號青</option></select></div>
-            <div><label class="block text-slate-700 font-semibold mb-1.5">匯款／收款說明</label><textarea id="setPaymentInfo" rows="4" class="inp w-full px-3.5 py-3 rounded-lg">${escapeHtml(ds.paymentInfo)}</textarea></div>
             <div><label class="block text-slate-700 font-semibold mb-1.5">地址與聯絡電話</label><textarea id="setGymInfo" rows="4" class="inp w-full px-3.5 py-3 rounded-lg">${escapeHtml(ds.gymInfo)}</textarea></div>
             <div><label class="block text-slate-700 font-semibold mb-1.5">LINE 管理員 User ID</label><input id="setAdminLineIds" type="text" value="${escapeHtml(ds.adminLineIds || '')}" class="inp w-full px-3.5 py-3 rounded-lg mono" /></div>
             <div class="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
@@ -1162,29 +1148,21 @@
     function bindDashboardEvents() {
       document.querySelectorAll('.jump-btn').forEach(btn => btn.addEventListener('click', () => { state.activeTab = btn.dataset.jump; render(); }));
       document.getElementById('dashRefreshBtn').addEventListener('click', fetchDashboard);
-      document.querySelectorAll('.quick-confirm-btn').forEach(btn => btn.addEventListener('click', async () => {
-        const id = btn.dataset.quickConfirm; if (!confirm(`確認收到 ${id} 款項？`)) return;
-        const res = await apiPost({ action: 'confirmPayment', bookingId: id, sendPush: state.sendPushOnConfirm });
-        if (!res.ok) return alert(res.error); showToast('已確認收款'); await fetchDashboard();
-      }));
     }
 
     function bindBookingsEvents() {
       document.querySelectorAll('.bktype-btn').forEach(btn => btn.addEventListener('click', () => { state.filterType = btn.dataset.bktype; render(); }));
       document.getElementById('bkSearch').addEventListener('input', (e) => { state.filterQuery = e.target.value; render('bkSearch'); });
-      document.getElementById('bkPayFilter').addEventListener('change', (e) => { state.filterPay = e.target.value; render(); });
       document.getElementById('bkStatusFilter').addEventListener('change', (e) => { state.filterStatus = e.target.value; render(); });
-      document.getElementById('pushConfirmChk').addEventListener('change', (e) => { state.sendPushOnConfirm = e.target.checked; });
       document.getElementById('exportCsvBtn').addEventListener('click', () => {
         const rows = getFilteredBookings(state.data);
-        const header = ['類型', '單號', '報名時間', '上課時間', '課程名稱', '學員姓名', '手機', '狀態', '付款狀態', '付款明細', '報到狀態', '表單回覆'];
+        const header = ['類型', '單號', '報名時間', '上課時間', '課程名稱', '學員姓名', '手機', '狀態', '報到狀態', '表單回覆'];
         const csvEscape = (v) => '"' + String(v || '').replace(/"/g, '""') + '"';
-        const lines = [header.map(csvEscape).join(',')].concat(rows.map(b => [getBookingType(b, state.data), b.bookingId, b.createdAt, b.dateTime, b.title, b.studentName, b.phone, b.status, b.paymentStatus, b.paymentInfo, b.checkIn, b.summary].map(csvEscape).join(',')));
+        const lines = [header.map(csvEscape).join(',')].concat(rows.map(b => [getBookingType(b, state.data), b.bookingId, b.createdAt, b.dateTime, b.title, b.studentName, b.phone, b.status, b.checkIn, b.summary].map(csvEscape).join(',')));
         const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `bookings-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
       });
       document.querySelectorAll('.checkin-btn').forEach(btn => btn.addEventListener('click', async () => { const res = await apiPost({ action: 'adminToggleCheckIn', bookingId: btn.dataset.checkin }); if (!res.ok) return alert(res.error); showToast(`已更新：${res.checkIn}`); await fetchDashboard(); }));
-      document.querySelectorAll('.bk-confirm-btn').forEach(btn => btn.addEventListener('click', async () => { const id = btn.dataset.confirmPay; if (!confirm(`確認收到 ${id} 款項？`)) return; const res = await apiPost({ action: 'confirmPayment', bookingId: id, sendPush: state.sendPushOnConfirm }); if (!res.ok) return alert(res.error); showToast('已確認收款'); await fetchDashboard(); }));
       document.querySelectorAll('.bk-cancel-btn').forEach(btn => btn.addEventListener('click', async () => { const id = btn.dataset.adminCancel; if (!confirm(`確定代取消 ${id} 並釋出名額？`)) return; const res = await apiPost({ action: 'adminCancelBooking', bookingId: id }); if (!res.ok) return alert(res.error); showToast('已代取消'); await fetchDashboard(); }));
     }
 
@@ -1194,7 +1172,7 @@
 
     function bindFormSettingsEvents() {
       document.getElementById('saveAllSettingsBtn').addEventListener('click', async () => {
-        const res = await apiPost({ action: 'saveSettings', settings: { gymName: document.getElementById('setGymName').value.trim(), theme: document.getElementById('setTheme').value, paymentInfo: document.getElementById('setPaymentInfo').value.trim(), gymInfo: document.getElementById('setGymInfo').value.trim(), adminLineIds: document.getElementById('setAdminLineIds').value.trim(), allowWaitlist: document.getElementById('setAllowWaitlist').checked, allowCancel: document.getElementById('setAllowCancel').checked } });
+        const res = await apiPost({ action: 'saveSettings', settings: { gymName: document.getElementById('setGymName').value.trim(), theme: document.getElementById('setTheme').value, gymInfo: document.getElementById('setGymInfo').value.trim(), adminLineIds: document.getElementById('setAdminLineIds').value.trim(), allowWaitlist: document.getElementById('setAllowWaitlist').checked, allowCancel: document.getElementById('setAllowCancel').checked } });
         if (!res.ok) return alert(res.error); showToast('設定已儲存'); await fetchDashboard();
       });
       document.querySelectorAll('[data-ftog]').forEach(el => el.addEventListener('change', () => { state.draftFields[Number(el.dataset.ftog)].enabled = el.checked; render(); }));
